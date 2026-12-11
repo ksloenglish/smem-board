@@ -23,6 +23,6 @@
 ## Special events — December 2026
 - [x] Show Event immediately before Top 20 only when enabled, with dates, prize, criteria, inclusive winning positions and responsive top ten.
 - [x] Add published event awards without changing the existing Awards archive and print behaviour.
-- [ ] Verify with synthetic data, desktop/mobile and portrait A4; deploy and verify the enabled Christmas event.
+- [x] Verify with synthetic data, desktop/mobile and portrait A4; deploy and verify the enabled Christmas event.
   - [x] Complete synthetic-only desktop/mobile/portrait-A4 verification and all type/privacy/test/build checks.
-  - [ ] Deploy and perform live verification.
+  - [x] Deploy and perform live verification. The Christmas announcement, exact HKT dates, KODAK SlideTag prize, ordered criteria, inclusive top five and no premature scores pass at 1366, 390 and 320 pixels. Existing Awards retain three recent periods, a collapsed bottom school-year archive and one portrait-A4 page. Live screenshots were inspected; generated public data remains ignored and no unpublished event winners are exposed.
