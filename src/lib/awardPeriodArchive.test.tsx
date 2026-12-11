@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { AwardPeriodSelector } from '../components/AwardPeriodSelector';
+import { AwardsArchive } from '../components/AwardPeriodSelector';
+import { AwardsPage } from '../AwardsPage';
 import type { AwardPeriodDTO } from '../types';
 import { groupAwardPeriods } from './awardPeriodArchive';
 
@@ -11,10 +12,16 @@ const keys = (items: AwardPeriodDTO[]) => items.map(p => p.periodKey);
 const rows = [period('Oct', 5), period('Annual', 2, '2025-26', {type:'annual'}), period('Dec', 7), period('June', 1, '2025-26'), period('Sep', 4), period('Nov', 6), period('Jul–Aug', 2, '2025-26'), period('Draft', 8, '2026-27', {published:false}), period('S6 final', 0, '2025-26', {type:'s6final'})];
 function selector(input = rows, selected = 'Dec') {
   const layout = groupAwardPeriods(input);
-  return renderToStaticMarkup(<AwardPeriodSelector periods={layout} active={layout.published.find(p=>p.periodKey===selected)!} onSelect={()=>{}} />);
+  return renderToStaticMarkup(<AwardsArchive periods={layout} active={layout.published.find(p=>p.periodKey===selected)!} onSelect={()=>{}} />);
 }
 
 describe('public awards archive', () => {
+  it('places the archive after the selected results and before the footer, not beside the recent periods', () => {
+    const html=renderToStaticMarkup(<AwardsPage snapshot={{version:1,generatedAt:0,leaderboard:{meta:{availableBoards:[],s6Visible:false,lastUpdated:null},boards:[]},awards:{periods:rows,winnersByPeriod:{}}}} onHome={()=>{}} />);
+    const positions=['Latest award periods','Results: Dec','Awards archive','</main>','<footer'].map(text=>html.indexOf(text));
+    expect(positions.every(index=>index>=0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a,b)=>a-b));
+  });
   it('splits the three latest published periods globally and retains every other period once', () => {
     const before = keys(rows);
     const { recent, archive, published } = groupAwardPeriods(rows);

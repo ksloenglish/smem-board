@@ -1,11 +1,11 @@
-import { type CSSProperties, useMemo, useState, type ReactNode } from "react";
+import { type CSSProperties, useMemo, useRef, useState, type ReactNode } from "react";
 import { Award, CalendarRange, ChevronDown, Gift, ListOrdered, Printer, Trophy } from "lucide-react";
 import type { AwardListDTO, AwardPeriodDTO, PublicSiteSnapshot } from "./types";
 import { cn } from "./lib/utils";
 import { SiteHeader } from "./components/SiteHeader";
 import { SiteFooter } from "./components/SiteFooter";
 import { AwardTable } from "./components/AwardTable";
-import { AwardPeriodSelector } from "./components/AwardPeriodSelector";
+import { AwardPeriodSelector, AwardsArchive } from "./components/AwardPeriodSelector";
 import { groupAwardPeriods } from "./lib/awardPeriodArchive";
 import { printZoomForAwardPeriod } from "./lib/awardPrintLayout";
 import { formatHkt, formatHktDate } from "./lib/brand";
@@ -25,6 +25,15 @@ export function AwardsPage({ snapshot, onHome }: { snapshot: PublicSiteSnapshot;
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const activePeriod = periods.published.find(period => period.periodKey === activeKey) ?? periods.recent[0];
   const lists = activePeriod ? snapshot.awards.winnersByPeriod[activePeriod.periodKey] ?? [] : [];
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  function selectArchived(key: string) {
+    setActiveKey(key);
+    requestAnimationFrame(() => {
+      resultsRef.current?.focus({ preventScroll: true });
+      resultsRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  }
 
   return (
     <div className="brand-backdrop flex min-h-screen flex-col">
@@ -53,7 +62,10 @@ export function AwardsPage({ snapshot, onHome }: { snapshot: PublicSiteSnapshot;
 
         {!activePeriod ? <EmptyAwards /> : <>
           <AwardPeriodSelector periods={periods} active={activePeriod} onSelect={setActiveKey} />
-          <AwardPeriodView period={activePeriod} lists={lists} />
+          <div ref={resultsRef} role="region" aria-label={`Results: ${activePeriod.label}`} tabIndex={-1} className="scroll-mt-20">
+            <AwardPeriodView period={activePeriod} lists={lists} />
+          </div>
+          <AwardsArchive periods={periods} active={activePeriod} onSelect={selectArchived} />
         </>}
       </main>
       <SiteFooter />

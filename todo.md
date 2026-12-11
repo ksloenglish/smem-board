@@ -9,3 +9,8 @@
 - [x] Show the three most recent published competition periods first, with the latest selected by default.
 - [x] Put remaining published periods in a collapsed Awards archive grouped by recorded school year; keep all existing results and print behaviour.
 - [x] Validate ordering, draft exclusion, ties, short lists, year grouping, selection, desktop/mobile and portrait-A4 print output. Run the same browser verification after deployment before reporting the release.
+
+## Awards archive placement
+
+- [x] Keep recent periods above the results; move the school-year archive below all results, immediately before the footer.
+- [x] Bring selected archived results into view and verify desktop, mobile, keyboard and portrait-A4 print behaviour.
