@@ -21,7 +21,7 @@
 - [x] Verify exact labels, preserved full dates and school-year headings, desktop/mobile selections and portrait-A4 printing.
 
 ## Special events — December 2026
-- [x] Show Event immediately before Top 20 only when enabled, with dates, prize, criteria, inclusive winning positions and responsive top ten.
+- [x] Show Event only when enabled, with dates, prize, criteria, inclusive winning positions and responsive top ten. Its original position before Top 20 is superseded by the menu refinement below.
 - [x] Add published event awards without changing the existing Awards archive and print behaviour.
 - [x] Verify with synthetic data, desktop/mobile and portrait A4; deploy and verify the enabled Christmas event.
   - [x] Complete synthetic-only desktop/mobile/portrait-A4 verification and all type/privacy/test/build checks.
@@ -30,7 +30,7 @@
 ## Event copy refinement — 12 December 2026
 
 - [x] Remove the requested upcoming promotional lines, duplicate hero top-five/ties text and lifetime-explanation paragraph; preserve event details, ranking rules and the remaining tie information.
-- [ ] Update regression coverage and verify type/privacy/test/build checks, desktop/mobile layout and portrait-A4 behaviour; deploy and confirm the requested text is absent live.
+- [x] Update regression coverage and verify type/privacy/test/build checks, desktop/mobile layout and portrait-A4 behaviour; deploy and confirm the requested text is absent live.
 - [x] Move Event before the monthly form selectors and add a separator only when Event is enabled; update navigation regression tests and verify desktop/mobile behaviour.
 
-Local verification passes: 63 tests, type/privacy/build checks, synthetic event states/ties/archive/print coverage, and the actual Christmas view at 1366, 390 and 320 pixels. Event and existing Awards still print on one portrait-A4 page. Safe desktop/mobile screenshots inspected; production deployment and live verification remain pending.
+Local and live verification pass: 63 tests, type/privacy/build checks, synthetic event states/ties/archive/print coverage, and the actual Christmas view at 1366, 390 and 320 pixels. Event and existing Awards still print on one portrait-A4 page. Safe desktop/mobile screenshots inspected; deployment succeeded and the requested copy is absent live. The owner's current event title and other configuration were preserved. Published Awards wording, all ranking rules, raw archives and the managed backend remain unchanged.
