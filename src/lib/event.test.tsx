@@ -50,16 +50,24 @@ describe('public event contract and ranking presentation', () => {
     expect(html).toContain('Coming soon'); expect(html).not.toContain('<table'); expect(html).not.toContain('Synthetic Student');
     expect(html).toContain('Last updated:'); expect(html).toContain('20:00'); expect(html).toContain('08:00 &amp; 20:00 HKT');
   });
-  it('puts Event immediately before Top 20 only when enabled; legacy data has no Event tab', () => {
+  it('removes requested promotional copy without leaving empty upcoming hero sections', () => {
+    const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={event.startMs - 1} />);
+    for (const text of ['A new challenge is on the horizon', 'Get ready. Build your word power.', 'Your event activity counts from the starting time below.', `Top ${event.winningPlaces}, inclusive of ties`, 'cumulative lifetime total']) expect(html).not.toContain(text);
+    expect(html).not.toContain('event-kicker'); expect(html).not.toContain('event-intro');
+    expect(html).toContain(event.title); expect(html).toContain(event.prize); expect(html).toContain(`Top ${event.winningPlaces} — including all ties`);
+  });
+  it('puts Event before monthly selectors with one conditional separator; legacy data has neither', () => {
     const html = renderToStaticMarkup(<LeaderboardPage snapshot={syntheticSnapshot({ event })} onAwards={() => {}} />);
-    expect(html).toMatch(/Event<\/a><button[^>]*>Top 20<\/button>/);
+    expect(html).toMatch(/Event<\/a><span[^>]*data-event-separator="true"[^>]*><\/span><span[^>]*>Monthly<\/span>/);
+    expect(html.match(/data-event-separator="true"/g)).toHaveLength(1);
+    expect(html).toContain('role="separator" aria-orientation="vertical"');
     expect(html).toContain(`href="${publicViewHref('event', import.meta.env.BASE_URL)}"`);
     for (const extra of [{}, { event: null }]) {
       const legacy = renderToStaticMarkup(<LeaderboardPage snapshot={syntheticSnapshot(extra)} onAwards={() => {}} eventActive />);
-      expect(legacy).not.toContain('event-menu-link'); expect(legacy).toContain('No event is currently enabled');
+      expect(legacy).not.toContain('event-menu-link'); expect(legacy).not.toContain('data-event-separator'); expect(legacy).toContain('No event is currently enabled');
     }
   });
-  it('uses exact metric labels in live and published tables, with lifetime explained separately', () => {
+  it('uses exact metric labels and retains the lifetime explanation only in published Awards', () => {
     for (const published of [false, true]) {
       const html = renderToStaticMarkup(<EventRankingTable event={event} entries={event.entries.slice(0, 2)} published={published} />);
       expect(html).toContain('>Days with Exercise Done</th>'); expect(html).toContain('>First Attempted</th>'); expect(html).toContain('>All Attempted</th>');
@@ -67,7 +75,9 @@ describe('public event contract and ranking presentation', () => {
     }
     const html = renderToStaticMarkup(<EventSummary event={{ ...event, criteria: ['allAttempted', 'daysWithExerciseDone', 'firstAttempted'] }} />);
     expect(html.indexOf('1.</strong>All Attempted')).toBeLessThan(html.indexOf('2.</strong>Days with Exercise Done'));
-    expect(html).toContain('cumulative lifetime total'); expect(html).toContain('School-wide'); expect(html).toContain('Top 3');
+    expect(html).not.toContain('cumulative lifetime total'); expect(html).toContain('School-wide'); expect(html).toContain('Top 3');
+    const published = renderToStaticMarkup(<EventSummary event={event} published />);
+    expect(published).toContain('cumulative lifetime total');
   });
   it('keeps closed tab results provisional and directs matching publications to Awards', () => {
     const publication = { ...event, entries: event.entries.filter(entry => entry.rank <= event.winningPlaces) };

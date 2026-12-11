@@ -13,7 +13,7 @@ export function EventSummary({ event, published = false }: { event: PublicEvent;
     <div className="mt-4 border-t border-amber-200 pt-3">
       <p className="flex items-center gap-2 text-sm font-bold text-brand-deep"><ListOrdered aria-hidden="true" className="h-4 w-4" />Ranking priority — highest first</p>
       <ol className="event-priorities mt-2 flex flex-wrap gap-2">{event.criteria.map((criterion, index) => <li key={criterion} className="rounded-lg border border-amber-200 bg-white/80 px-2.5 py-1.5 text-sm"><strong className="mr-1.5 text-brand-deep">{index + 1}.</strong>{EVENT_CRITERIA[criterion]}</li>)}</ol>
-      <p className="mt-2 text-xs text-muted-foreground">Days with Exercise Done and First Attempted count activity during the event period. All Attempted is a cumulative lifetime total since first using SolidMemory, not only this event.</p>
+      {published && <p className="mt-2 text-xs text-muted-foreground">Days with Exercise Done and First Attempted count activity during the event period. All Attempted is a cumulative lifetime total since first using SolidMemory, not only this event.</p>}
     </div>
     <p className="mt-3 text-sm font-medium text-brand-deep">{published ? 'Official published winners. Ties at the winning cutoff are included.' : 'All rankings and highlighted winning positions are provisional until results are published in Awards.'}</p>
   </section>;

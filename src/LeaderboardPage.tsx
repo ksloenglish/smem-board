@@ -44,15 +44,15 @@ export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEve
       <nav aria-label="Leaderboard menu" className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="container max-w-6xl mx-auto px-4">
           <div className="flex items-center gap-2 overflow-x-auto py-3">
+            {snapshot.event && <><a href={publicViewHref("event", import.meta.env.BASE_URL)} aria-current={eventActive ? "page" : undefined} onClick={click => {
+              if (!onEvent || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+              click.preventDefault(); onEvent();
+            }} className={cn("event-menu-link shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors", eventActive && "event-menu-active")}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a><span role="separator" aria-orientation="vertical" data-event-separator="true" className="mx-2 h-5 w-px shrink-0 bg-border" /></>}
             <span className="mr-1 hidden shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:inline">Monthly</span>
             {availableMonthly.map(tab => (
               <TabButton key={tab.key} active={!eventActive && activeKey === tab.key} onClick={() => selectBoard(tab.key)}>{tab.short}</TabButton>
             ))}
             <span className="mx-2 h-5 w-px shrink-0 bg-border" />
-            {snapshot.event && <a href={publicViewHref("event", import.meta.env.BASE_URL)} aria-current={eventActive ? "page" : undefined} onClick={click => {
-              if (!onEvent || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
-              click.preventDefault(); onEvent();
-            }} className={cn("event-menu-link shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors", eventActive && "event-menu-active")}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a>}
             {SPECIAL_TABS.map(tab => (
               <TabButton key={tab.key} active={!eventActive && activeKey === tab.key} onClick={() => selectBoard(tab.key)}>{tab.short}</TabButton>
             ))}

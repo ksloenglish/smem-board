@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, CalendarClock, Flag, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, CalendarClock, Flag, Trophy } from 'lucide-react';
 import type { PublicEvent } from '../types';
 import { eventDisplayEntries, eventState } from '../lib/event';
 import { publicViewHref } from '../lib/route';
@@ -7,7 +7,7 @@ import { formatHkt } from '../lib/brand';
 import { EventRankingTable, EventSummary } from './EventResults';
 
 const copy = {
-  upcoming: { label: 'Coming soon', kicker: 'A new challenge is on the horizon', title: 'Get ready. Build your word power.', text: 'Your event activity counts from the starting time below. Keep practising and get ready to climb the school-wide leaderboard.' },
+  upcoming: { label: 'Coming soon', kicker: null, title: null, text: null },
   live: { label: 'Live event', kicker: 'Every practice day counts', title: 'Bring your best. Rise together.', text: 'The challenge is on. Build your streak, grow your vocabulary and aim for a winning position.' },
   closed: { label: 'Event closed', kicker: 'The challenge has finished', title: 'Great effort. The next chapter is Awards.', text: 'The event period is over. These rankings remain provisional until the official winners are published in Awards.' },
 };
@@ -26,11 +26,11 @@ export function EventView({ event, publication, onAwards, nowMs }: { event: Publ
       <div className="event-orbit" aria-hidden="true"><Trophy /></div>
       <div className="event-hero-copy">
         <div className="event-status"><span className="event-status-dot" />{content.label}<span className="event-schoolwide">School-wide</span></div>
-        <p className="event-kicker">{content.kicker}</p>
+        {content.kicker && <p className="event-kicker">{content.kicker}</p>}
         <h2 id="event-title" className="font-display">{event.title}</h2>
-        <h3>{content.title}</h3>
-        <p className="event-intro">{content.text}</p>
-        <div className="event-hero-foot"><span><Sparkles aria-hidden="true" />Top {event.winningPlaces}, inclusive of ties</span><span><CalendarClock aria-hidden="true" />Updates around 08:00 &amp; 20:00 HKT</span></div>
+        {content.title && <h3>{content.title}</h3>}
+        {content.text && <p className="event-intro">{content.text}</p>}
+        <div className="event-hero-foot"><span><CalendarClock aria-hidden="true" />Updates around 08:00 &amp; 20:00 HKT</span></div>
       </div>
     </section>
     <div className="mt-5"><EventSummary event={event} /></div>

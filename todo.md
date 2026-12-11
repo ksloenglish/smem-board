@@ -26,3 +26,11 @@
 - [x] Verify with synthetic data, desktop/mobile and portrait A4; deploy and verify the enabled Christmas event.
   - [x] Complete synthetic-only desktop/mobile/portrait-A4 verification and all type/privacy/test/build checks.
   - [x] Deploy and perform live verification. The Christmas announcement, exact HKT dates, KODAK SlideTag prize, ordered criteria, inclusive top five and no premature scores pass at 1366, 390 and 320 pixels. Existing Awards retain three recent periods, a collapsed bottom school-year archive and one portrait-A4 page. Live screenshots were inspected; generated public data remains ignored and no unpublished event winners are exposed.
+
+## Event copy refinement — 12 December 2026
+
+- [x] Remove the requested upcoming promotional lines, duplicate hero top-five/ties text and lifetime-explanation paragraph; preserve event details, ranking rules and the remaining tie information.
+- [ ] Update regression coverage and verify type/privacy/test/build checks, desktop/mobile layout and portrait-A4 behaviour; deploy and confirm the requested text is absent live.
+- [x] Move Event before the monthly form selectors and add a separator only when Event is enabled; update navigation regression tests and verify desktop/mobile behaviour.
+
+Local verification passes: 63 tests, type/privacy/build checks, synthetic event states/ties/archive/print coverage, and the actual Christmas view at 1366, 390 and 320 pixels. Event and existing Awards still print on one portrait-A4 page. Safe desktop/mobile screenshots inspected; production deployment and live verification remain pending.

@@ -105,11 +105,11 @@ try:
             assert page.locator('.event-table tbody tr').count() == 10
             assert page.locator('.event-winning-label').count() == 4
             metric_labels(page)
-            assert page.locator('.event-summary').inner_text().find('cumulative lifetime') >= 0
+            assert 'cumulative lifetime' not in page.locator('.event-summary').inner_text()
             assert '20 December 2026 at 00:00' in page.locator('.event-summary').inner_text()
             assert '23 Dec 2026, 20:00 HKT' in page.locator('.event-results').inner_text()
             assert page.locator('.event-menu-link').get_attribute('href') == '/smem-board/event/'
-            assert page.locator('.event-menu-link').evaluate("e=>e.nextElementSibling.textContent") == 'Top 20'
+            assert page.locator('.event-menu-link').evaluate("e=>e===e.parentElement.firstElementChild && e.nextElementSibling.getAttribute('data-event-separator')==='true' && e.nextElementSibling.nextElementSibling.textContent==='Monthly'")
             overflow(page)
             if width in [1366,390]:
                 page.screenshot(path=str(OUT / f'event-live-{width}.png'), full_page=True)
