@@ -27,3 +27,50 @@ describe('backward-compatible public snapshot event/privacy checks', () => {
     expect(() => assertPublicSnapshot(syntheticSnapshot({ eventAwards: [syntheticEvent()] }))).toThrow('winners only');
   });
 });
+
+describe('eligible forms in legacy and future Pages snapshots', () => {
+  it('accepts omitted legacy eligibility and explicit valid all-six/subset scope in enabled and published events', () => {
+    for (const extra of [{}, { eligibleForms: [1, 2, 3, 4, 5, 6] }, { eligibleForms: [3, 1, 2, 5] }, { eligibleForms: [6] }]) {
+      const event = syntheticEvent({ ...extra, entries: [] });
+      expect(() => assertPublicSnapshot(syntheticSnapshot({ event, eventAwards: [event] }))).not.toThrow();
+    }
+  });
+  it.each([null, [], [1, 1], [0], [7], [-1], [1.5], ['1'], [NaN], [Infinity], 'all', {}, undefined])('rejects invalid present eligibility %#, including explicit undefined rather than treating it as legacy', eligibleForms => {
+    expect(() => assertPublicEvent({ ...syntheticEvent(), eligibleForms })).toThrow('Invalid event eligible forms.');
+    expect(() => assertPublicSnapshot({ ...syntheticSnapshot(), eventAwards: [{ ...syntheticEvent({ entries: [] }), eligibleForms }] })).toThrow('Invalid event eligible forms.');
+  });
+  it('still rejects unknown keys and private fields on extended events without leaking values or incoming key names', () => {
+    for (const field of ['eligibleForm', 'eligibleFormLabels', 'formScope', 'PRIVATE_FIELD_SENTINEL']) {
+      try {
+        assertPublicEvent({ ...syntheticEvent({ eligibleForms: [1, 3] }), [field]: 'PRIVATE_VALUE_SENTINEL' });
+        throw new Error('No validation error');
+      } catch (error) {
+        expect(String(error)).toContain('Invalid event public fields.');
+        expect(String(error)).not.toContain(field); expect(String(error)).not.toContain('PRIVATE_VALUE_SENTINEL');
+      }
+    }
+    expect(() => assertPublicSnapshot(syntheticSnapshot({ event: { ...syntheticEvent({ eligibleForms: [1] }), token: 'PRIVATE_VALUE_SENTINEL' } as never }))).toThrow('Forbidden private field');
+  });
+});
+
+describe('explicit event eligibility defence in depth', () => {
+  it('accepts eligible one-digit class prefixes and never derives eligibility from present entries', () => {
+    const entries = ['1A', '3D', '5B'].map((className, index) => ({ ...syntheticEvent().entries[0], rank: index + 1, class: className }));
+    const event = syntheticEvent({ eligibleForms: [1, 3, 5], entries });
+    expect(() => assertPublicEvent(event)).not.toThrow();
+    expect(() => assertPublicSnapshot(syntheticSnapshot({ event, eventAwards: [event] }))).not.toThrow();
+  });
+  it.each(['2A', '4B', '6D', '7A', '10A', '12D', 'S1A', '', '01A'])('rejects excluded/invalid explicit class prefix %# in live and published events without leaking its value', className => {
+    const event = syntheticEvent({ eligibleForms: [1, 3, 5], entries: [{ ...syntheticEvent().entries[0], class: className, eName: 'PRIVATE_VALUE_SENTINEL' }] });
+    for (const data of [syntheticSnapshot({ event }), syntheticSnapshot({ eventAwards: [event] })]) {
+      try { assertPublicSnapshot(data); throw new Error('No validation error'); } catch (error) {
+        expect(String(error)).toContain('Invalid event entry eligibility.');
+        expect(String(error)).not.toContain('PRIVATE_VALUE_SENTINEL');
+      }
+    }
+  });
+  it('does not add a class-prefix restriction to legacy omitted-eligibility snapshots', () => {
+    const event = syntheticEvent({ entries: [{ ...syntheticEvent().entries[0], class: 'S1A' }] });
+    expect(() => assertPublicSnapshot(syntheticSnapshot({ event, eventAwards: [event] }))).not.toThrow();
+  });
+});

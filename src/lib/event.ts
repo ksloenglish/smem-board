@@ -23,6 +23,28 @@ export function matchingPublishedEvent(event: PublicEvent | null | undefined, aw
   return event ? awards.find(award => award.key === event.key) : undefined;
 }
 export function eventPeriodLabel(event: PublicEvent) {
-  const format = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-  return `${format.format(event.startMs)} – ${format.format(event.endMs)} HKT`;
+  const format = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', day: 'numeric', month: 'long', year: 'numeric' });
+  return `${format.format(event.startMs)} – ${format.format(event.endMs)}`;
+}
+
+/** Only legacy omission defaults to all six; the snapshot contract rejects invalid present values. */
+export function eventEligibleForms(event: PublicEvent): readonly number[] {
+  return event.eligibleForms === undefined ? [1, 2, 3, 4, 5, 6] : event.eligibleForms;
+}
+export function eventEligibilityLabel(event: PublicEvent) {
+  const forms = [...eventEligibleForms(event)].sort((a, b) => a - b);
+  const groups: string[] = [];
+  for (let index = 0; index < forms.length; index++) {
+    const start = forms[index];
+    let end = start;
+    while (forms[index + 1] === end + 1) end = forms[++index];
+    groups.push(start === end ? `S${start}` : `S${start} - S${end}`);
+  }
+  return groups.join(', ');
+}
+export function eventScopeLabel(event: PublicEvent) {
+  return eventEligibleForms(event).length === 6 ? 'School-wide' : eventEligibilityLabel(event);
+}
+export function eventAwardsLabel(event: PublicEvent) {
+  return `${event.prize} (${event.winningPlaces} ${event.winningPlaces === 1 ? 'Winner' : 'Winners'})`;
 }

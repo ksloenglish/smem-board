@@ -69,7 +69,7 @@ export function AwardsPage({ snapshot, onHome, onEvent, initialKey = null }: { s
         {!activePeriod ? <EmptyAwards /> : <>
           <AwardPeriodSelector periods={periods} active={activePeriod} onSelect={setActiveKey} />
           <div ref={resultsRef} role="region" aria-label={`Results: ${activePeriod.label}`} tabIndex={-1} className="scroll-mt-20">
-            {activePeriod.type === "event" ? <section className="event-award-view"><h3 className="mb-4 font-display text-xl font-bold text-brand-deep sm:text-2xl">{activePeriod.label}</h3><EventSummary event={activePeriod.event} published /><EventRankingTable event={activePeriod.event} entries={[...activePeriod.event.entries].sort((a, b) => a.rank - b.rank)} published /></section> : <AwardPeriodView period={activePeriod} lists={lists} />}
+            {activePeriod.type === "event" ? <section className="event-award-view"><h3 className="mb-4 font-display text-xl font-bold text-brand-deep sm:text-2xl">{activePeriod.label}</h3><EventSummary event={activePeriod.event} /><EventRankingTable event={activePeriod.event} entries={[...activePeriod.event.entries].sort((a, b) => a.rank - b.rank)} published /></section> : <AwardPeriodView period={activePeriod} lists={lists} />}
           </div>
           <AwardsArchive periods={periods} active={activePeriod} onSelect={selectArchived} />
         </>}

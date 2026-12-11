@@ -4,7 +4,7 @@ import { LeaderboardPage } from '../LeaderboardPage';
 import { AwardsPage } from '../AwardsPage';
 import { EventView } from '../components/EventView';
 import { EventRankingTable, EventSummary } from '../components/EventResults';
-import { eventAwardPeriod, eventAwardPeriodKey, eventDisplayEntries, eventPeriodLabel, eventState, matchingPublishedEvent } from './event';
+import { eventAwardPeriod, eventAwardPeriodKey, eventAwardsLabel, eventDisplayEntries, eventEligibleForms, eventEligibilityLabel, eventPeriodLabel, eventScopeLabel, eventState, matchingPublishedEvent } from './event';
 import { groupAwardPeriods } from './awardPeriodArchive';
 import { publicViewForPath, publicViewHref } from './route';
 import { eventEntry, hkt, syntheticEvent, syntheticPeriod, syntheticSnapshot } from './event-fixtures';
@@ -23,7 +23,7 @@ describe('public event contract and ranking presentation', () => {
     expect(eventState(event, event.startMs)).toBe('live');
     expect(eventState(event, event.endMs)).toBe('live');
     expect(eventState(event, event.endMs + 1)).toBe('closed');
-    expect(eventPeriodLabel(event)).toBe('20 December 2026 at 00:00 – 2 January 2027 at 23:59 HKT');
+    expect(eventPeriodLabel(event)).toBe('20 December 2026 – 2 January 2027');
   });
   it('normally shows ten students, with all ties at a winning rank highlighted', () => {
     const entries = eventDisplayEntries(event);
@@ -54,7 +54,7 @@ describe('public event contract and ranking presentation', () => {
     const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={event.startMs - 1} />);
     for (const text of ['A new challenge is on the horizon', 'Get ready. Build your word power.', 'Your event activity counts from the starting time below.', `Top ${event.winningPlaces}, inclusive of ties`, 'cumulative lifetime total']) expect(html).not.toContain(text);
     expect(html).not.toContain('event-kicker'); expect(html).not.toContain('event-intro');
-    expect(html).toContain(event.title); expect(html).toContain(event.prize); expect(html).toContain(`Top ${event.winningPlaces} — including all ties`);
+    expect(html).toContain(event.title); expect(html).toContain(event.prize); expect(html).toContain(`(${event.winningPlaces} Winners)`);
   });
   it('puts Event before monthly selectors with one conditional separator; legacy data has neither', () => {
     const html = renderToStaticMarkup(<LeaderboardPage snapshot={syntheticSnapshot({ event })} onAwards={() => {}} />);
@@ -67,17 +67,20 @@ describe('public event contract and ranking presentation', () => {
       expect(legacy).not.toContain('event-menu-link'); expect(legacy).not.toContain('data-event-separator'); expect(legacy).toContain('No event is currently enabled');
     }
   });
-  it('uses exact metric labels and retains the lifetime explanation only in published Awards', () => {
+  it('uses unchanged metric labels without header suffixes and keeps ranking criteria outside metadata', () => {
     for (const published of [false, true]) {
       const html = renderToStaticMarkup(<EventRankingTable event={event} entries={event.entries.slice(0, 2)} published={published} />);
       expect(html).toContain('>Days with Exercise Done</th>'); expect(html).toContain('>First Attempted</th>'); expect(html).toContain('>All Attempted</th>');
       expect(html).not.toMatch(/<th[^>]*>[^<]*(?:Lifetime|event period)/);
+      expect(html).not.toMatch(/<th[^>]*>[^<]*<span/);
     }
     const html = renderToStaticMarkup(<EventSummary event={{ ...event, criteria: ['allAttempted', 'daysWithExerciseDone', 'firstAttempted'] }} />);
-    expect(html.indexOf('1.</strong>All Attempted')).toBeLessThan(html.indexOf('2.</strong>Days with Exercise Done'));
-    expect(html).not.toContain('cumulative lifetime total'); expect(html).toContain('School-wide'); expect(html).toContain('Top 3');
-    const published = renderToStaticMarkup(<EventSummary event={event} published />);
-    expect(published).toContain('cumulative lifetime total');
+    expect(html).toContain('<ol class="event-priorities"><li>All Attempted</li><li>Days with Exercise Done</li><li>First Attempted</li></ol>');
+    expect(html).not.toContain('cumulative lifetime total'); expect(html).toContain('Eligibility:</strong> S1 - S6');
+    expect(html).toContain('<details class="event-ranking-priority no-print">');
+    expect(html).toContain('<span>Ranking priority</span>'); expect(html).not.toContain('highest first');
+    expect(html).not.toMatch(/<details[^>]*\bopen(?:=|[ >])/);
+    expect(html).not.toMatch(/<summary[^>]*aria-hidden/);
   });
   it('keeps closed tab results provisional and directs matching publications to Awards', () => {
     const publication = { ...event, entries: event.entries.filter(entry => entry.rank <= event.winningPlaces) };
@@ -119,5 +122,54 @@ describe('published event Awards integration', () => {
     expect(html).toContain('Selected: Synthetic Summer Word Challenge'); expect(html).toContain('School year 2025-26');
     expect(html.indexOf('Results: Synthetic Summer Word Challenge')).toBeLessThan(html.indexOf('Awards archive'));
     expect(html).toContain('no-print'); expect(html).toContain('aria-pressed="true"');
+  });
+});
+
+describe('compact event metadata and eligibility', () => {
+  it.each([
+    [[1, 2, 3, 4, 5, 6], 'S1 - S6'],
+    [[1, 2, 3, 5], 'S1 - S3, S5'],
+    [[6, 2, 1, 5], 'S1 - S2, S5 - S6'],
+    [[1, 3, 5], 'S1, S3, S5'],
+    [[4], 'S4'],
+  ])('compresses only contiguous forms %# without mutating the snapshot', (forms, expected) => {
+    const eligibleForms = forms as number[];
+    const before = [...eligibleForms];
+    const scoped = syntheticEvent({ eligibleForms });
+    expect(eventEligibilityLabel(scoped)).toBe(expected);
+    expect(eligibleForms).toEqual(before);
+    expect(eventScopeLabel(scoped)).toBe(eligibleForms.length === 6 ? 'School-wide' : expected);
+  });
+  it('defaults legacy omission to all six, never inferring scope from a winner or hidden regular S6 board', () => {
+    const legacy = syntheticEvent({ entries: [eventEntry(1, 1)] });
+    expect(eventEligibleForms(legacy)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(eventEligibilityLabel(legacy)).toBe('S1 - S6');
+    const html = renderToStaticMarkup(<EventView event={legacy} onAwards={() => {}} nowMs={legacy.startMs} />);
+    expect(html).toContain('School-wide'); expect(html).toContain('Eligibility:</strong> S1 - S6');
+  });
+  it('uses dynamic prize and singular/plural selection counts, not the tie-inclusive number of rows', () => {
+    expect(eventAwardsLabel(syntheticEvent({ prize: 'KODAK SlideTag', winningPlaces: 5 }))).toBe('KODAK SlideTag (5 Winners)');
+    expect(eventAwardsLabel(syntheticEvent({ prize: 'Certificate', winningPlaces: 1, entries: [eventEntry(1, 1), eventEntry(1, 2)] }))).toBe('Certificate (1 Winner)');
+  });
+  it('contains exactly the requested three current Christmas lines, without times, notes or ranking criteria in the card', () => {
+    const christmas = syntheticEvent({ title: 'Christmas Word Challenge', startMs: hkt('2026-12-18T00:00:00'), endMs: hkt('2026-12-31T23:59:59'), prize: 'KODAK SlideTag', winningPlaces: 5, eligibleForms: [1, 2, 3, 4, 5, 6] });
+    const html = renderToStaticMarkup(<EventSummary event={christmas} />);
+    const card = html.slice(0, html.indexOf('</section>') + 10);
+    const text = card.replace(/<[^>]+>/g, '');
+    expect(card.match(/<p /g)).toHaveLength(3);
+    expect(text).toBe('Competition period: 18 December 2026 – 31 December 2026Awards: KODAK SlideTag (5 Winners)Eligibility: S1 - S6');
+    for (const excluded of ['Ranking priority', 'provisional', 'Official', 'HKT', '00:00', '23:59', 'All forms', 'including all ties', 'cumulative']) expect(card).not.toContain(excluded);
+    expect(eventPeriodLabel(syntheticEvent({ startMs: Date.parse('2026-12-17T16:00:00Z'), endMs: Date.parse('2026-12-31T15:59:59Z') }))).toBe('18 December 2026 – 31 December 2026');
+  });
+  it('renders subset scope accurately in every hero state and historical pinned Awards', () => {
+    const scoped = syntheticEvent({ eligibleForms: [1, 2, 3, 5], entries: [eventEntry(1, 6), eventEntry(3, 2), eventEntry(3, 4)] });
+    for (const nowMs of [scoped.startMs - 1, scoped.startMs, scoped.endMs + 1]) {
+      const html = renderToStaticMarkup(<EventView event={scoped} onAwards={() => {}} nowMs={nowMs} />);
+      expect(html).toContain('S1 - S3, S5'); expect(html).not.toContain('School-wide'); expect(html).not.toContain('All forms');
+    }
+    const html = renderToStaticMarkup(<AwardsPage snapshot={syntheticSnapshot({ eventAwards: [scoped] })} onHome={() => {}} initialKey={eventAwardPeriodKey(scoped.key)} />);
+    expect(html).toContain('Eligibility:</strong> S1 - S3, S5'); expect(html).not.toContain('School-wide');
+    expect(html).toContain('Official published winners'); expect(html).not.toContain('Provisional');
+    expect(html.match(/event-winning-label/g)).toHaveLength(3);
   });
 });

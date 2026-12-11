@@ -34,3 +34,9 @@
 - [x] Move Event before the monthly form selectors and add a separator only when Event is enabled; update navigation regression tests and verify desktop/mobile behaviour.
 
 Local and live verification pass: 63 tests, type/privacy/build checks, synthetic event states/ties/archive/print coverage, and the actual Christmas view at 1366, 390 and 320 pixels. Event and existing Awards still print on one portrait-A4 page. Safe desktop/mobile screenshots inspected; deployment succeeded and the requested copy is absent live. The owner's current event title and other configuration were preserved. Published Awards wording, all ranking rules, raw archives and the managed backend remain unchanged.
+
+## Compact event details and form eligibility
+- [x] Show only date-only HKT competition period, prize with winner count and eligible forms in the compact responsive Event details; make Ranking priority collapsible and remove its suffix.
+- [x] Support the new eligibleForms export and legacy snapshots, verify responsive/keyboard/print states before release.
+
+Local checks passed: 113 tests, type and privacy checks, production build, synthetic desktop/tablet/390px/320px layouts and portrait A4. The public reader accepts both the original and form-aware snapshots.

@@ -12,17 +12,22 @@ function exactKeys(value, keys, label) {
   requireContract(object(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)), `Invalid ${label} public fields.`);
 }
 export function assertPublicEvent(event, winnersOnly = false) {
-  exactKeys(event, eventKeys, 'event');
+  exactKeys(event, object(event) && Object.hasOwn(event, 'eligibleForms') ? [...eventKeys, 'eligibleForms'] : eventKeys, 'event');
   for (const key of ['key', 'title', 'prize', 'schoolYear']) requireContract(typeof event[key] === 'string' && event[key].trim().length > 0, 'Invalid event text.');
   requireContract(number(event.startMs) && number(event.endMs) && event.endMs >= event.startMs, 'Invalid event period.');
   requireContract(event.updatedAt === null || number(event.updatedAt), 'Invalid event update time.');
   requireContract(count(event.winningPlaces) && event.winningPlaces > 0, 'Invalid event winning places.');
   requireContract(Array.isArray(event.criteria) && event.criteria.length > 0 && event.criteria.every(metric => metrics.includes(metric)) && new Set(event.criteria).size === event.criteria.length, 'Invalid event criteria.');
+  if (Object.hasOwn(event, 'eligibleForms')) requireContract(Array.isArray(event.eligibleForms) && event.eligibleForms.length > 0 && event.eligibleForms.every(form => Number.isInteger(form) && form >= 1 && form <= 6) && new Set(event.eligibleForms).size === event.eligibleForms.length, 'Invalid event eligible forms.');
   requireContract(Array.isArray(event.entries), 'Invalid event entries.');
   for (const entry of event.entries) {
     exactKeys(entry, entryKeys, 'event entry');
     requireContract(count(entry.rank) && entry.rank > 0 && metrics.every(metric => count(entry[metric])), 'Invalid event entry numbers.');
     requireContract(['class', 'eName', 'cName'].every(key => typeof entry[key] === 'string'), 'Invalid event entry text.');
+    if (Object.hasOwn(event, 'eligibleForms')) {
+      const form = /^([1-6])(?!\d)/.exec(entry.class);
+      requireContract(form !== null && event.eligibleForms.includes(Number(form[1])), 'Invalid event entry eligibility.');
+    }
     requireContract(!winnersOnly || entry.rank <= event.winningPlaces, 'Event awards must contain winners only.');
   }
 }

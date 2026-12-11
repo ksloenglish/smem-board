@@ -52,6 +52,8 @@ export type PublicEvent = {
   prize: string;
   winningPlaces: number;
   criteria: EventCriterion[];
+  /** Legacy omission means all six forms; present values are validated, never inferred from winners. */
+  eligibleForms?: number[];
   updatedAt: number | null;
   entries: EventEntry[];
   schoolYear: string;
