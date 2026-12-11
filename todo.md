@@ -40,3 +40,10 @@ Local and live verification pass: 63 tests, type/privacy/build checks, synthetic
 - [x] Support the new eligibleForms export and legacy snapshots, verify responsive/keyboard/print states before release.
 
 Local checks passed: 113 tests, type and privacy checks, production build, synthetic desktop/tablet/390px/320px layouts and portrait A4. The public reader accepts both the original and form-aware snapshots.
+
+## Compact upcoming banner and standings update remark
+- [x] Reduce the purple upcoming Event banner height and remove the update-schedule line in all states.
+- [x] Place a small HKT last-updated remark above provisional standings; retain historical Awards timestamps and show an honest not-yet-updated state.
+- [x] Verify synthetic desktop/tablet/phone/320px and portrait-A4 layouts and run checks before release.
+
+119 tests, type/privacy checks, production build and synthetic browser verification pass. The banner is compact at all four widths; provisional timestamps are above the table and reflect the saved event update in HKT. Historical official Awards timestamps, all ranking/eligibility rules and existing portrait-A4 printing are unchanged.

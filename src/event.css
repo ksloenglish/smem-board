@@ -3,7 +3,10 @@
 .event-menu-link:focus-visible, .event-awards-link:focus-visible { outline: 3px solid #c2410c; outline-offset: 3px; }
 .event-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.5rem; padding: 2rem; color: #fff; background: radial-gradient(ellipse at 100% 0%, #246551 0, transparent 60%), linear-gradient(120deg, #102b29, #174f43); box-shadow: 0 12px 32px #173c2920; }
 .event-hero::before { content: ''; position: absolute; z-index: -1; inset: 0; opacity: .12; background-image: radial-gradient(circle at 1px 1px, #fff 1px, transparent 0); background-size: 24px 24px; }
-.event-hero-upcoming { background: radial-gradient(ellipse at 100% 0%, #5e527d, transparent 65%), linear-gradient(120deg, #28263d, #49415e); }
+.event-hero-upcoming { padding: 1.2rem 1.5rem; border-radius: 1.1rem; background: radial-gradient(ellipse at 100% 0%, #5e527d, transparent 65%), linear-gradient(120deg, #28263d, #49415e); }
+.event-hero.event-hero-upcoming h2 { font-size: clamp(1.5rem, 2.8vw, 2.15rem); line-height: 1.2; }
+.event-hero-upcoming .event-orbit { top: 50%; right: -1rem; width: 9rem; height: 9rem; transform: translateY(-50%) rotate(-12deg); }
+.event-hero-upcoming .event-orbit > svg { width: 3rem; height: 3rem; }
 .event-hero-closed { background: radial-gradient(ellipse at 100% 0%, #815739, transparent 65%), linear-gradient(120deg, #38281f, #6a4228); }
 .event-hero-copy { position: relative; max-width: 78%; }
 .event-status { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #fde68a; }
@@ -13,9 +16,6 @@
 .event-hero h2 { margin-top: .5rem; font-size: clamp(1.75rem, 3.4vw, 2.8rem); line-height: 1.15; font-weight: 850; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .event-hero h3 { margin-top: 1rem; color: #fde68a; font-size: 1.125rem; line-height: 1.35; font-weight: 700; }
 .event-intro { margin-top: .5rem; max-width: 36rem; font-size: .9rem; line-height: 1.65; color: #fffd; }
-.event-hero-foot { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; border-top: 1px solid #ffffff30; padding-top: 1rem; margin-top: 1.5rem; font-size: .75rem; color: #fff; }
-.event-hero-foot span { display: inline-flex; align-items: center; gap: .4rem; }
-.event-hero-foot svg { width: 1rem; height: 1rem; flex-shrink: 0; color: #fde68a; }
 .event-orbit { position: absolute; right: -2rem; top: 1.5rem; width: 15rem; height: 15rem; border: 1px solid #fcd34d45; border-radius: 50%; display: grid; place-items: center; transform: rotate(-12deg); background: radial-gradient(circle, #fcd34d14, transparent 68%); }
 .event-orbit::before, .event-orbit::after { content: ''; position: absolute; inset: 1.3rem; border-radius: 50%; border: 1px dashed #fcd34d40; }
 .event-orbit::after { inset: 2.7rem; border-style: solid; }
@@ -59,12 +59,13 @@
 }
 @media screen and (max-width: 639px) {
   .event-hero { padding: 1.4rem; border-radius: 1.1rem; }
+  .event-hero-upcoming { padding: 1rem; }
+  .event-hero-upcoming .event-orbit { right: -3rem; width: 8rem; height: 8rem; }
   .event-hero-copy { max-width: 100%; }
   .event-kicker { margin-top: 1.25rem; padding-right: 3.5rem; font-size: .65rem; }
   .event-orbit { right: -4rem; top: -.4rem; width: 10rem; height: 10rem; opacity: .26; z-index: -1; }
   .event-orbit > svg { width: 3rem; height: 3rem; }
   .event-hero h3 { font-size: 1rem; }
-  .event-hero-foot { gap: .7rem; }
   .event-summary { padding: .85rem; gap: .55rem; border-radius: .85rem; }
   .event-detail { font-size: .9375rem; gap: .45rem; }
   .event-priorities { display: block; }
@@ -87,7 +88,7 @@
   .event-hero { background: #fff !important; color: #111 !important; border: 1px solid #d6d3d1; box-shadow: none; padding: 1rem; }
   .event-hero::before, .event-orbit { display: none; }
   .event-hero-copy { max-width: none; }
-  .event-hero h3, .event-kicker, .event-intro, .event-status, .event-schoolwide, .event-hero-foot { color: #333; }
+  .event-hero h3, .event-kicker, .event-intro, .event-status, .event-schoolwide { color: #333; }
   .event-award-view .event-summary { padding: .7rem !important; }
   .event-summary { gap: .35rem; background: #fff; border-color: #d6d3d1; break-inside: avoid; }
   .event-award-view .event-results { margin-top: .5rem !important; }

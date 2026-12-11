@@ -30,7 +30,6 @@ export function EventView({ event, publication, onAwards, nowMs }: { event: Publ
         <h2 id="event-title" className="font-display">{event.title}</h2>
         {content.title && <h3>{content.title}</h3>}
         {content.text && <p className="event-intro">{content.text}</p>}
-        <div className="event-hero-foot"><span><CalendarClock aria-hidden="true" />Updates around 08:00 &amp; 20:00 HKT</span></div>
       </div>
     </section>
     <div className="mt-5"><EventSummary event={event} /></div>

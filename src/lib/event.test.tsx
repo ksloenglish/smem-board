@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LeaderboardPage } from '../LeaderboardPage';
 import { AwardsPage } from '../AwardsPage';
 import { EventView } from '../components/EventView';
@@ -48,13 +48,29 @@ describe('public event contract and ranking presentation', () => {
   it('never shows event entries before the starting time even if a feed contains them', () => {
     const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={event.startMs - 1} />);
     expect(html).toContain('Coming soon'); expect(html).not.toContain('<table'); expect(html).not.toContain('Synthetic Student');
-    expect(html).toContain('Last updated:'); expect(html).toContain('20:00'); expect(html).toContain('08:00 &amp; 20:00 HKT');
+    expect(html).toContain('Last updated: 23 Dec 2026, 20:00 HKT');
+    expect(html).not.toContain('08:00 &amp; 20:00 HKT'); expect(html).not.toContain('event-hero-foot');
   });
   it('removes requested promotional copy without leaving empty upcoming hero sections', () => {
     const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={event.startMs - 1} />);
     for (const text of ['A new challenge is on the horizon', 'Get ready. Build your word power.', 'Your event activity counts from the starting time below.', `Top ${event.winningPlaces}, inclusive of ties`, 'cumulative lifetime total']) expect(html).not.toContain(text);
     expect(html).not.toContain('event-kicker'); expect(html).not.toContain('event-intro');
     expect(html).toContain(event.title); expect(html).toContain(event.prize); expect(html).toContain(`(${event.winningPlaces} Winners)`);
+  });
+  it('removes the refresh schedule and its footer in every hero state, without changing other state copy', () => {
+    for (const [nowMs, label, title, intro] of [
+      [event.startMs - 1, 'Coming soon', null, null],
+      [event.startMs, 'Live event', 'Bring your best. Rise together.', 'The challenge is on. Build your streak, grow your vocabulary and aim for a winning position.'],
+      [event.endMs + 1, 'Event closed', 'Great effort. The next chapter is Awards.', 'The event period is over. Thank you for taking part.'],
+    ] as const) {
+      const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={nowMs} />);
+      const text = html.replace(/<[^>]+>/g, '');
+      expect(text).toContain(label); expect(html).toContain(event.title);
+      expect(text).not.toMatch(/08:00\s*(?:&amp;|&|and|or)\s*20:00|refresh|schedule|twice daily/i);
+      expect(html).not.toContain('event-hero-foot'); expect(html).not.toContain('event-refresh');
+      if (title && intro) { expect(text).toContain(title); expect(text).toContain(intro); }
+      else { expect(html).not.toContain('<h3>'); expect(html).not.toContain('event-intro'); }
+    }
   });
   it('puts Event before monthly selectors with one conditional separator; legacy data has neither', () => {
     const html = renderToStaticMarkup(<LeaderboardPage snapshot={syntheticSnapshot({ event })} onAwards={() => {}} />);
@@ -89,6 +105,50 @@ describe('public event contract and ranking presentation', () => {
     const html = renderToStaticMarkup(<EventView event={event} publication={publication} onAwards={() => {}} nowMs={event.endMs + 1} />);
     expect(html).toContain('Event closed'); expect(html).toContain('Provisional winner'); expect(html).toContain(`${publicViewHref('awards', import.meta.env.BASE_URL)}?event=synthetic-challenge`);
     expect(html).not.toContain('Official published winners.');
+  });
+});
+
+describe('event ranking update timestamp', () => {
+  it('shows one exact event-derived HKT timestamp above live and closed tables, with semantic time and description links', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(hkt('2027-02-11T11:31:00'));
+    try {
+      const updated = syntheticEvent({ updatedAt: hkt('2026-12-24T00:07:00') });
+      const snapshot = syntheticSnapshot({ event: updated, generatedAt: hkt('2026-12-25T08:11:00') });
+      for (const nowMs of [updated.startMs, updated.endMs + 1]) {
+        const html = renderToStaticMarkup(<LeaderboardPage snapshot={snapshot} eventActive onAwards={() => {}} nowMs={nowMs} />);
+        const timestamp = html.match(/<p id="event-ranking-updated"[^>]*>.*?<\/p>/)?.[0];
+        expect(timestamp).toBe('<p id="event-ranking-updated" class="mb-2 text-xs text-muted-foreground">Last updated: <time dateTime="2026-12-23T16:07:00.000Z">24 Dec 2026, 00:07 HKT</time></p>');
+        expect(html.match(/Last updated:/g)).toHaveLength(1);
+        expect(html.match(/24 Dec 2026, 00:07 HKT/g)).toHaveLength(1);
+        expect(html.match(/id="event-ranking-updated"/g)).toHaveLength(1);
+        expect(html.indexOf(timestamp!)).toBeLessThan(html.indexOf('<table'));
+        expect(html).toContain('aria-describedby="event-ranking-caption event-ranking-updated"');
+        expect(html).not.toContain('print-lastupdated');
+        expect(html).not.toContain('25 Dec 2026, 08:11'); expect(html).not.toContain('11 Feb 2027, 11:31');
+      }
+    } finally { vi.useRealTimers(); }
+  });
+  it.each([0, 2])('honestly labels null timestamps without a fabricated time, including %i-entry rankings', count => {
+    const emptyUpdate = syntheticEvent({ updatedAt: null, entries: event.entries.slice(0, count) });
+    const html = renderToStaticMarkup(<EventRankingTable event={emptyUpdate} entries={emptyUpdate.entries} />);
+    expect(html).toContain('<p id="event-ranking-updated" class="mb-2 text-xs text-muted-foreground">Last updated: Not updated yet</p>');
+    expect(html.match(/Last updated:/g)).toHaveLength(1);
+    expect(html).not.toContain('<time'); expect(html).not.toContain('dateTime='); expect(html).not.toContain('HKT'); expect(html).not.toContain('print-lastupdated');
+    if (count) {
+      expect(html.indexOf('id="event-ranking-updated"')).toBeLessThan(html.indexOf('<table'));
+      expect(html).toContain('aria-describedby="event-ranking-caption event-ranking-updated"');
+    } else expect(html).toContain('Your next practice could put you on the board.');
+  });
+  it.each([event.updatedAt, null])('preserves the original published timestamp only below the table, including %s', updatedAt => {
+    const published = syntheticEvent({ updatedAt });
+    const html = renderToStaticMarkup(<EventRankingTable event={published} entries={published.entries.slice(0, 2)} published />);
+    const expected = updatedAt === null ? '— HKT' : '23 Dec 2026, 20:00 HKT';
+    expect(html).toContain(`<p class="print-lastupdated mt-4 text-right text-xs text-muted-foreground">Last updated: ${expected}</p>`);
+    expect(html.match(/Last updated:/g)).toHaveLength(1);
+    expect(html.indexOf('print-lastupdated')).toBeGreaterThan(html.indexOf('</table>'));
+    expect(html).toContain('aria-describedby="event-award-caption"');
+    expect(html).not.toContain('event-ranking-updated'); expect(html).not.toContain('<time'); expect(html).not.toContain('Not updated yet');
   });
 });
 
