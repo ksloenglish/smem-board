@@ -14,3 +14,8 @@
 
 - [x] Keep recent periods above the results; move the school-year archive below all results, immediately before the footer.
 - [x] Bring selected archived results into view and verify desktop, mobile, keyboard and portrait-A4 print behaviour.
+
+## Compact award period buttons
+
+- [x] Apply HKT-based abbreviated monthly and summer dates and short annual school years on recent and archived buttons only.
+- [x] Verify exact labels, preserved full dates and school-year headings, desktop/mobile selections and portrait-A4 printing.

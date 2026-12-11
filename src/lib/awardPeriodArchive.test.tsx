@@ -4,6 +4,7 @@ import { AwardsArchive } from '../components/AwardPeriodSelector';
 import { AwardsPage } from '../AwardsPage';
 import type { AwardPeriodDTO } from '../types';
 import { groupAwardPeriods } from './awardPeriodArchive';
+import { awardPeriodButtonLabel } from './awardPeriodButtonLabel';
 
 function period(key: string, endMs: number, year = '2026-27', extra: Partial<AwardPeriodDTO> = {}): AwardPeriodDTO {
   return { periodKey: key, type: 'monthly', label: key, schoolYear: year, startMs: endMs-1, endMs, annualStartMs: null, minDays: 0, minFirstAttempted: 0, prizeText: null, published: true, showS6: false, hasGeneratedResults: true, latestGeneratedAt: null, ...extra };
@@ -51,5 +52,20 @@ describe('public awards archive', () => {
     expect(html).toContain('School year 2026-27'); expect(html).toContain('School year 2025-26');
     expect(html).toContain('Selected: Sep'); expect(html).not.toContain('Draft');
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  });
+});
+
+describe('compact award period buttons', () => {
+  it.each([
+    ['2026-11-01','2026-11-30','Nov 26'], ['2026-10-01','2026-10-31','Oct 26'],
+    ['2026-09-01','2026-09-30','Sep 26'], ['2027-01-01','2027-01-31','Jan 27'],
+    ['2026-07-01','2026-08-31','1 Jul - 31 Aug 26'],
+  ])('formats HKT dates %s to %s as %s', (start,end,expected) => {
+    const input=period('Full original label',Date.parse(`${end}T23:59:59+08:00`),'2026-27',{startMs:Date.parse(`${start}T00:00:00+08:00`)});
+    expect(awardPeriodButtonLabel(input)).toBe(expected);
+  });
+  it('shortens the annual school year but does not rename S6 Finalisation', () => {
+    expect(awardPeriodButtonLabel(period('Annual Awards 2025-26',2,'2025-26',{type:'annual'}))).toBe('Annual Awards 25-26');
+    expect(awardPeriodButtonLabel(period('S6 Finalisation',2,'2025-26',{type:'s6final'}))).toBe('S6 Finalisation');
   });
 });

@@ -1,6 +1,7 @@
 import { Archive, CalendarRange, ChevronDown } from 'lucide-react';
 import type { AwardPeriodDTO } from '../types';
 import type { groupAwardPeriods } from '../lib/awardPeriodArchive';
+import { awardPeriodButtonLabel } from '../lib/awardPeriodButtonLabel';
 import { cn } from '../lib/utils';
 
 type Props = {
@@ -12,10 +13,10 @@ type Props = {
 function PeriodButtons({ records, active, onSelect }: Pick<Props, 'active' | 'onSelect'> & {records: AwardPeriodDTO[]}) {
   return <div className="flex flex-wrap gap-2">{records.map(period => {
     const selected = period.periodKey === active.periodKey;
-    return <button key={period.periodKey} type="button" aria-pressed={selected} onClick={() => onSelect(period.periodKey)} className={cn(
+    return <button key={period.periodKey} type="button" title={period.label} aria-pressed={selected} onClick={() => onSelect(period.periodKey)} className={cn(
       'max-w-full rounded-full px-3.5 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-strong',
       selected ? 'bg-brand-strong text-white shadow-sm' : 'bg-card text-muted-foreground ring-1 ring-border hover:bg-accent hover:text-foreground'
-    )}>{period.label}</button>;
+    )}>{awardPeriodButtonLabel(period)}</button>;
   })}</div>;
 }
 
