@@ -3,3 +3,9 @@
 - [x] Shorten only the annual navigation button to “Top 20”; preserve the leaderboard heading.
 - [x] Show the agreed previous-update explanation above the annual table without opening the ranking criteria.
 - [x] Verify type and privacy checks, all 14 tests, production build, 390px mobile, 1366px desktop and portrait-A4 print layout before release.
+
+## Awards period archive
+
+- [x] Show the three most recent published competition periods first, with the latest selected by default.
+- [x] Put remaining published periods in a collapsed Awards archive grouped by recorded school year; keep all existing results and print behaviour.
+- [x] Validate ordering, draft exclusion, ties, short lists, year grouping, selection, desktop/mobile and portrait-A4 print output. Run the same browser verification after deployment before reporting the release.

@@ -1,10 +1,12 @@
-import { type CSSProperties, useEffect, useMemo, useState, type ReactNode } from "react";
+import { type CSSProperties, useMemo, useState, type ReactNode } from "react";
 import { Award, CalendarRange, ChevronDown, Gift, ListOrdered, Printer, Trophy } from "lucide-react";
 import type { AwardListDTO, AwardPeriodDTO, PublicSiteSnapshot } from "./types";
 import { cn } from "./lib/utils";
 import { SiteHeader } from "./components/SiteHeader";
 import { SiteFooter } from "./components/SiteFooter";
 import { AwardTable } from "./components/AwardTable";
+import { AwardPeriodSelector } from "./components/AwardPeriodSelector";
+import { groupAwardPeriods } from "./lib/awardPeriodArchive";
 import { printZoomForAwardPeriod } from "./lib/awardPrintLayout";
 import { formatHkt, formatHktDate } from "./lib/brand";
 import { publicViewHref } from "./lib/route";
@@ -19,17 +21,9 @@ function listTitle(list: AwardListDTO): string {
 }
 
 export function AwardsPage({ snapshot, onHome }: { snapshot: PublicSiteSnapshot; onHome: () => void }) {
-  const periods = useMemo(() => snapshot.awards.periods, [snapshot]);
-  const [activeKey, setActiveKey] = useState<string>("");
-
-  useEffect(() => {
-    if (periods.length === 0) return;
-    if (!periods.some(period => period.periodKey === activeKey)) {
-      setActiveKey([...periods].sort((a, b) => b.endMs - a.endMs)[0].periodKey);
-    }
-  }, [periods, activeKey]);
-
-  const activePeriod = periods.find(period => period.periodKey === activeKey) ?? null;
+  const periods = useMemo(() => groupAwardPeriods(snapshot.awards.periods), [snapshot.awards.periods]);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const activePeriod = periods.published.find(period => period.periodKey === activeKey) ?? periods.recent[0];
   const lists = activePeriod ? snapshot.awards.winnersByPeriod[activePeriod.periodKey] ?? [] : [];
 
   return (
@@ -57,27 +51,12 @@ export function AwardsPage({ snapshot, onHome }: { snapshot: PublicSiteSnapshot;
           </button>
         </div>
 
-        {periods.length === 0 ? <EmptyAwards /> : <>
-          <div className="no-print"><PeriodSelector periods={periods} activeKey={activeKey} onSelect={setActiveKey} /></div>
-          {activePeriod && <AwardPeriodView period={activePeriod} lists={lists} />}
+        {!activePeriod ? <EmptyAwards /> : <>
+          <AwardPeriodSelector periods={periods} active={activePeriod} onSelect={setActiveKey} />
+          <AwardPeriodView period={activePeriod} lists={lists} />
         </>}
       </main>
       <SiteFooter />
-    </div>
-  );
-}
-
-function PeriodSelector({ periods, activeKey, onSelect }: { periods: AwardPeriodDTO[]; activeKey: string; onSelect: (key: string) => void }) {
-  const sorted = useMemo(() => [...periods].sort((a, b) => b.endMs - a.endMs), [periods]);
-  return (
-    <div className="mb-6">
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><CalendarRange className="h-4 w-4 text-brand-strong" />Select a competition period</p>
-      <div className="flex flex-wrap gap-2">
-        {sorted.map(period => <button type="button" key={period.periodKey} onClick={() => onSelect(period.periodKey)} className={cn(
-          "shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
-          activeKey === period.periodKey ? "bg-brand-strong text-white shadow-sm" : "bg-card text-muted-foreground ring-1 ring-border hover:bg-accent hover:text-foreground"
-        )}>{period.label}</button>)}
-      </div>
     </div>
   );
 }
