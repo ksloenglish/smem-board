@@ -40,8 +40,13 @@ export function LeaderboardTable({ board }: { board: LeaderboardDTO }) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      {isAnnual && (
+        <p id="annual-rank-movement" className="px-4 py-3 text-sm leading-snug text-muted-foreground">
+          Arrows show the change since the previous leaderboard update (08:00 or 20:00 HKT).
+        </p>
+      )}
       <div className={LEADERBOARD_TABLE_SCROLL_CLASS_NAME}>
-        <table className={LEADERBOARD_TABLE_CLASS_NAME}>
+        <table className={LEADERBOARD_TABLE_CLASS_NAME} aria-describedby={isAnnual ? "annual-rank-movement" : undefined}>
           <colgroup className="leaderboard-mobile-cols">
             {MOBILE_LEADERBOARD_COLUMN_WIDTHS.map((width, index) => (
               <col key={index} style={{ width }} />

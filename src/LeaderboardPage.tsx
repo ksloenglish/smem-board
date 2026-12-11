@@ -43,7 +43,7 @@ export function LeaderboardPage({ snapshot, onAwards }: { snapshot: PublicSiteSn
             ))}
             <span className="mx-2 h-5 w-px shrink-0 bg-border" />
             {SPECIAL_TABS.map(tab => (
-              <TabButton key={tab.key} active={activeKey === tab.key} onClick={() => setActiveKey(tab.key)}>{tab.label}</TabButton>
+              <TabButton key={tab.key} active={activeKey === tab.key} onClick={() => setActiveKey(tab.key)}>{tab.short}</TabButton>
             ))}
             <span className="mx-2 h-5 w-px shrink-0 bg-border" />
             <a
