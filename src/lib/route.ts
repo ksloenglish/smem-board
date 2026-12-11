@@ -1,13 +1,13 @@
-export type PublicView = "leaderboards" | "awards";
+export type PublicView = "leaderboards" | "event" | "awards";
 
-/** Match only the Awards subdirectory of this Pages project, with or without a trailing slash. */
+/** Match only this project's public subdirectories, with or without trailing slashes. */
 export function publicViewForPath(pathname: string, baseUrl: string): PublicView {
   const base = baseUrl.replace(/\/+$/, "");
   const path = pathname.replace(/\/+$/, "");
-  return path === `${base}/awards` ? "awards" : "leaderboards";
+  return path === `${base}/awards` ? "awards" : path === `${base}/event` ? "event" : "leaderboards";
 }
 
 export function publicViewHref(view: PublicView, baseUrl: string): string {
   const base = `${baseUrl.replace(/\/+$/, "")}/`;
-  return view === "awards" ? `${base}awards/` : base;
+  return view === "leaderboards" ? base : `${base}${view}/`;
 }

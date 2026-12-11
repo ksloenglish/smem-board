@@ -8,6 +8,8 @@ import { SiteFooter } from "./components/SiteFooter";
 import { LeaderboardTable } from "./components/LeaderboardTable";
 import { WordsmithPodium } from "./components/WordsmithPodium";
 import { publicViewHref } from "./lib/route";
+import { EventView } from "./components/EventView";
+import { matchingPublishedEvent } from "./lib/event";
 
 const CRITERIA: Record<string, string> = {
   monthly:
@@ -16,7 +18,7 @@ const CRITERIA: Record<string, string> = {
     "Rankings are determined by the total number of all attempted words on the SolidMemory K S Lo Top 20 Leaderboard by 31 August each school year.",
 };
 
-export function LeaderboardPage({ snapshot, onAwards }: { snapshot: PublicSiteSnapshot; onAwards: () => void }) {
+export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEvent, onLeaderboards, nowMs }: { snapshot: PublicSiteSnapshot; onAwards: (eventKey?: string) => void; eventActive?: boolean; onEvent?: () => void; onLeaderboards?: () => void; nowMs?: number }) {
   const [activeKey, setActiveKey] = useState<string>("monthly-1");
   const availableMonthly = useMemo(() => {
     const available = new Set(snapshot.leaderboard.meta.availableBoards);
@@ -31,19 +33,28 @@ export function LeaderboardPage({ snapshot, onAwards }: { snapshot: PublicSiteSn
   const board = snapshot.leaderboard.boards.find(item => item.boardKey === activeKey);
   const group = activeKey.startsWith("monthly") ? "monthly" : activeKey === "annual" ? "annual" : "wordsmith";
 
+  function selectBoard(key: string) {
+    setActiveKey(key);
+    if (eventActive) onLeaderboards?.();
+  }
+
   return (
     <div className="brand-backdrop flex min-h-screen flex-col">
-      <SiteHeader onHome={() => setActiveKey("monthly-1")} />
-      <nav className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <SiteHeader onHome={() => selectBoard("monthly-1")} />
+      <nav aria-label="Leaderboard menu" className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="container max-w-6xl mx-auto px-4">
           <div className="flex items-center gap-2 overflow-x-auto py-3">
             <span className="mr-1 hidden shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:inline">Monthly</span>
             {availableMonthly.map(tab => (
-              <TabButton key={tab.key} active={activeKey === tab.key} onClick={() => setActiveKey(tab.key)}>{tab.short}</TabButton>
+              <TabButton key={tab.key} active={!eventActive && activeKey === tab.key} onClick={() => selectBoard(tab.key)}>{tab.short}</TabButton>
             ))}
             <span className="mx-2 h-5 w-px shrink-0 bg-border" />
+            {snapshot.event && <a href={publicViewHref("event", import.meta.env.BASE_URL)} aria-current={eventActive ? "page" : undefined} onClick={click => {
+              if (!onEvent || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+              click.preventDefault(); onEvent();
+            }} className={cn("event-menu-link shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors", eventActive && "event-menu-active")}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a>}
             {SPECIAL_TABS.map(tab => (
-              <TabButton key={tab.key} active={activeKey === tab.key} onClick={() => setActiveKey(tab.key)}>{tab.short}</TabButton>
+              <TabButton key={tab.key} active={!eventActive && activeKey === tab.key} onClick={() => selectBoard(tab.key)}>{tab.short}</TabButton>
             ))}
             <span className="mx-2 h-5 w-px shrink-0 bg-border" />
             <a
@@ -62,6 +73,7 @@ export function LeaderboardPage({ snapshot, onAwards }: { snapshot: PublicSiteSn
       </nav>
 
       <main className="container max-w-6xl mx-auto flex-1 px-4 py-6 sm:py-8">
+        {eventActive ? <EventView event={snapshot.event} publication={matchingPublishedEvent(snapshot.event, snapshot.eventAwards)} onAwards={onAwards} nowMs={nowMs} /> : <>
         <div className="mb-5">
           <h2 className="font-display text-2xl font-extrabold text-foreground sm:text-3xl">{board?.title ?? "Monthly Leaderboard"}</h2>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -105,6 +117,7 @@ export function LeaderboardPage({ snapshot, onAwards }: { snapshot: PublicSiteSn
         <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
           <RefreshCw className="h-3.5 w-3.5" /> Leaderboards refresh automatically twice daily (around 8am and 8pm HKT).
         </p>
+        </>}
       </main>
       <SiteFooter />
     </div>
@@ -113,7 +126,7 @@ export function LeaderboardPage({ snapshot, onAwards }: { snapshot: PublicSiteSn
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className={cn(
+    <button type="button" onClick={onClick} aria-pressed={active} className={cn(
       "shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
       active ? "bg-brand-strong text-white shadow-sm" : "bg-card text-muted-foreground ring-1 ring-border hover:bg-accent hover:text-foreground"
     )}>{children}</button>

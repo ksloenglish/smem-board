@@ -1,0 +1,89 @@
+.event-menu-link { display: inline-flex; align-items: center; gap: .4rem; color: #7c2d12; background: #ffedd5; box-shadow: inset 0 0 0 1px #fdba74; }
+.event-menu-link:hover, .event-menu-active { color: #fff; background: #9a3412; box-shadow: 0 2px 8px #9a341225; }
+.event-menu-link:focus-visible, .event-awards-link:focus-visible { outline: 3px solid #c2410c; outline-offset: 3px; }
+.event-hero { position: relative; isolation: isolate; overflow: hidden; border-radius: 1.5rem; padding: 2rem; color: #fff; background: radial-gradient(ellipse at 100% 0%, #246551 0, transparent 60%), linear-gradient(120deg, #102b29, #174f43); box-shadow: 0 12px 32px #173c2920; }
+.event-hero::before { content: ''; position: absolute; z-index: -1; inset: 0; opacity: .12; background-image: radial-gradient(circle at 1px 1px, #fff 1px, transparent 0); background-size: 24px 24px; }
+.event-hero-upcoming { background: radial-gradient(ellipse at 100% 0%, #5e527d, transparent 65%), linear-gradient(120deg, #28263d, #49415e); }
+.event-hero-closed { background: radial-gradient(ellipse at 100% 0%, #815739, transparent 65%), linear-gradient(120deg, #38281f, #6a4228); }
+.event-hero-copy { position: relative; max-width: 78%; }
+.event-status { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #fde68a; }
+.event-status-dot { height: .5rem; width: .5rem; flex-shrink: 0; border-radius: 100%; background: #fde68a; box-shadow: 0 0 0 4px #fde68a22; }
+.event-schoolwide { margin-left: .35rem; border: 1px solid #ffffff35; border-radius: 100px; padding: .25rem .65rem; color: #fff; font-weight: 600; }
+.event-kicker { margin-top: 1.5rem; color: #fff9; font-size: .75rem; text-transform: uppercase; letter-spacing: .16em; font-weight: 600; }
+.event-hero h2 { margin-top: .5rem; font-size: clamp(1.75rem, 3.4vw, 2.8rem); line-height: 1.15; font-weight: 850; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.event-hero h3 { margin-top: 1rem; color: #fde68a; font-size: 1.125rem; line-height: 1.35; font-weight: 700; }
+.event-intro { margin-top: .5rem; max-width: 36rem; font-size: .9rem; line-height: 1.65; color: #fffd; }
+.event-hero-foot { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; border-top: 1px solid #ffffff30; padding-top: 1rem; margin-top: 1.5rem; font-size: .75rem; color: #fff; }
+.event-hero-foot span { display: inline-flex; align-items: center; gap: .4rem; }
+.event-hero-foot svg { width: 1rem; height: 1rem; flex-shrink: 0; color: #fde68a; }
+.event-orbit { position: absolute; right: -2rem; top: 1.5rem; width: 15rem; height: 15rem; border: 1px solid #fcd34d45; border-radius: 50%; display: grid; place-items: center; transform: rotate(-12deg); background: radial-gradient(circle, #fcd34d14, transparent 68%); }
+.event-orbit::before, .event-orbit::after { content: ''; position: absolute; inset: 1.3rem; border-radius: 50%; border: 1px dashed #fcd34d40; }
+.event-orbit::after { inset: 2.7rem; border-style: solid; }
+.event-orbit > svg { width: 5rem; height: 5rem; color: #fcd34d; stroke-width: 1.2; filter: drop-shadow(0 4px 12px #fbbf2460); }
+.event-awards-link { display: inline-flex; align-items: center; gap: .5rem; max-width: 100%; padding: .75rem 1rem; background: #9a3412; color: #fff; border-radius: .75rem; font-weight: 700; font-size: .875rem; }
+.event-summary, .event-award-view { overflow-wrap: anywhere; }
+.event-table { table-layout: fixed; }
+.event-table th { padding: .8rem .75rem; text-align: center; color: white; background: #bc4a18; font-size: .75rem; font-weight: 700; }
+.event-table th:nth-child(1) { width: 7%; }
+.event-table th:nth-child(2) { width: 39%; text-align: left; }
+.event-table th:nth-child(n+3) { width: 18%; }
+.event-table th > span { display: block; margin-top: .15rem; font-size: .65rem; font-weight: 400; }
+.event-table td { padding: .75rem; border-top: 1px solid #ece5dc; text-align: center; font-variant-numeric: tabular-nums; }
+.event-table td:nth-child(2) { text-align: left; }
+.event-table .event-winning { background: linear-gradient(90deg, #fffbeb, #fff); }
+.event-table .event-winning td:first-child { border-left: 3px solid #d97706; }
+.event-rank { display: inline-flex; justify-content: center; align-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 .2rem; border-radius: 50%; background: #f3f4f6; color: #374151; font-weight: 800; }
+.event-winning .event-rank { background: #fef3c7; color: #78350f; }
+.event-student { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .75rem; overflow-wrap: anywhere; }
+.event-student strong { color: #292524; }
+.event-student [lang] { color: #44403c; }
+.event-class { color: #57534e; font-size: .75rem; border-radius: .25rem; padding: .05rem .35rem; background: #f5f5f4; }
+.event-winning-label { display: inline-flex; align-items: center; gap: .25rem; border-radius: 100px; background: #fef3c7; color: #78350f; padding: .2rem .5rem; font-size: .65rem; line-height: 1.2; font-weight: 700; }
+.event-winning-label svg { height: .75rem; width: .75rem; flex-shrink: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .event-hero-live .event-status-dot { animation: eventPulse 2.4s ease-in-out infinite; }
+  @keyframes eventPulse { 50% { box-shadow: 0 0 0 7px #fde68a00; } }
+}
+@media screen and (max-width: 639px) {
+  .event-hero { padding: 1.4rem; border-radius: 1.1rem; }
+  .event-hero-copy { max-width: 100%; }
+  .event-kicker { margin-top: 1.25rem; padding-right: 3.5rem; font-size: .65rem; }
+  .event-orbit { right: -4rem; top: -.4rem; width: 10rem; height: 10rem; opacity: .26; z-index: -1; }
+  .event-orbit > svg { width: 3rem; height: 3rem; }
+  .event-hero h3 { font-size: 1rem; }
+  .event-hero-foot { gap: .7rem; }
+  .event-table, .event-table tbody { display: block; width: 100%; }
+  .event-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+  .event-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; padding: .75rem; border-top: 1px solid #e7e5e4; gap: .65rem .25rem; }
+  .event-table tr:first-child { border-top: 0; }
+  .event-table td { padding: 0; border: 0; width: auto; }
+  .event-table td:first-child { position: absolute; top: .85rem; left: .75rem; }
+  .event-table .event-winning td:first-child { border-left: none; }
+  .event-table .event-winning { border-left: 3px solid #d97706; }
+  .event-table td:nth-child(2) { grid-column: 1 / -1; padding-left: 2.5rem; min-height: 2rem; }
+  .event-table td:nth-child(n+3) { background: #f5f5f4; border-radius: .4rem; padding: .4rem .1rem; font-size: .85rem; font-weight: 650; color: #292524; }
+  .event-table td:nth-child(n+3)::before { content: attr(data-label); display: block; font-size: .6rem; font-weight: 500; color: #57534e; margin-bottom: .15rem; }
+  .event-student { gap: .25rem .5rem; }
+  .event-student strong { width: 100%; }
+}
+@media print {
+  .event-hero { background: #fff !important; color: #111 !important; border: 1px solid #d6d3d1; box-shadow: none; padding: 1rem; }
+  .event-hero::before, .event-orbit { display: none; }
+  .event-hero-copy { max-width: none; }
+  .event-hero h3, .event-kicker, .event-intro, .event-status, .event-schoolwide, .event-hero-foot { color: #333; }
+  .event-award-view .event-summary { padding: .7rem !important; }
+  .event-award-view .event-summary .mt-4 { margin-top: .5rem !important; }
+  .event-award-view .event-summary .mt-3 { margin-top: .4rem !important; }
+  .event-award-view .event-results { margin-top: .5rem !important; }
+  .event-award-view .event-priorities { gap: .3rem; }
+  .event-award-view .event-priorities li { padding: .25rem .4rem; }
+  .event-award-view .event-table { table-layout: fixed !important; }
+  .event-award-view .event-table td { padding: .4rem .5rem !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .event-award-view .event-table td:first-child { width: 7%; }
+  .event-award-view .event-table td:nth-child(2) { width: 39%; }
+  .event-award-view .event-table td:nth-child(n+3) { font-size: 13px !important; font-weight: 400 !important; }
+  .event-award-view .event-student strong, .event-award-view .event-student [lang] { font-size: 15px; font-weight: 700; }
+  .event-award-view .event-table th { background: #9a3412 !important; print-color-adjust: exact; }
+  .event-award-view .event-table tr { break-inside: avoid; }
+  .event-award-view .event-winning-label { font-size: 10px; }
+}

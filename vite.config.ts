@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         leaderboards: fileURLToPath(new URL("./index.html", import.meta.url)),
         awards: fileURLToPath(new URL("./awards/index.html", import.meta.url)),
+        event: fileURLToPath(new URL("./event/index.html", import.meta.url)),
       },
     },
   },

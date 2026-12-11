@@ -1,22 +1,22 @@
 import { Archive, CalendarRange, ChevronDown } from 'lucide-react';
-import type { AwardPeriodDTO } from '../types';
+import type { SelectableAwardPeriod } from '../types';
 import type { groupAwardPeriods } from '../lib/awardPeriodArchive';
 import { awardPeriodButtonLabel } from '../lib/awardPeriodButtonLabel';
 import { cn } from '../lib/utils';
 
 type Props = {
   periods: ReturnType<typeof groupAwardPeriods>;
-  active: AwardPeriodDTO;
+  active: SelectableAwardPeriod;
   onSelect: (key: string) => void;
 };
 
-function PeriodButtons({ records, active, onSelect }: Pick<Props, 'active' | 'onSelect'> & {records: AwardPeriodDTO[]}) {
+function PeriodButtons({ records, active, onSelect }: Pick<Props, 'active' | 'onSelect'> & {records: SelectableAwardPeriod[]}) {
   return <div className="flex flex-wrap gap-2">{records.map(period => {
     const selected = period.periodKey === active.periodKey;
     return <button key={period.periodKey} type="button" title={period.label} aria-pressed={selected} onClick={() => onSelect(period.periodKey)} className={cn(
       'max-w-full rounded-full px-3.5 py-1.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-strong',
       selected ? 'bg-brand-strong text-white shadow-sm' : 'bg-card text-muted-foreground ring-1 ring-border hover:bg-accent hover:text-foreground'
-    )}>{awardPeriodButtonLabel(period)}</button>;
+    )}>{period.type === 'event' ? period.label : awardPeriodButtonLabel(period)}</button>;
   })}</div>;
 }
 

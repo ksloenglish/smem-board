@@ -10,6 +10,8 @@ import { groupAwardPeriods } from "./lib/awardPeriodArchive";
 import { printZoomForAwardPeriod } from "./lib/awardPrintLayout";
 import { formatHkt, formatHktDate } from "./lib/brand";
 import { publicViewHref } from "./lib/route";
+import { eventAwardPeriod } from "./lib/event";
+import { EventRankingTable, EventSummary } from "./components/EventResults";
 
 const FORM_LABEL: Record<string, string> = { "1": "S1", "2": "S2", "3": "S3", "4": "S4", "5": "S5", "6": "S6" };
 
@@ -20,9 +22,9 @@ function listTitle(list: AwardListDTO): string {
   return `Vocab Challenge Awards — ${form}`;
 }
 
-export function AwardsPage({ snapshot, onHome }: { snapshot: PublicSiteSnapshot; onHome: () => void }) {
-  const periods = useMemo(() => groupAwardPeriods(snapshot.awards.periods), [snapshot.awards.periods]);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+export function AwardsPage({ snapshot, onHome, onEvent, initialKey = null }: { snapshot: PublicSiteSnapshot; onHome: () => void; onEvent?: () => void; initialKey?: string | null }) {
+  const periods = useMemo(() => groupAwardPeriods([...snapshot.awards.periods, ...(snapshot.eventAwards ?? []).map(eventAwardPeriod)]), [snapshot.awards.periods, snapshot.eventAwards]);
+  const [activeKey, setActiveKey] = useState<string | null>(initialKey);
   const activePeriod = periods.published.find(period => period.periodKey === activeKey) ?? periods.recent[0];
   const lists = activePeriod ? snapshot.awards.winnersByPeriod[activePeriod.periodKey] ?? [] : [];
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -46,12 +48,16 @@ export function AwardsPage({ snapshot, onHome }: { snapshot: PublicSiteSnapshot;
               event.preventDefault();
               onHome();
             }} className="shrink-0 rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-muted-foreground ring-1 ring-border transition-all duration-200 hover:bg-accent hover:text-foreground active:scale-[0.97]">Leaderboards</a>
+            {snapshot.event && <a href={publicViewHref("event", import.meta.env.BASE_URL)} className="event-menu-link shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold" onClick={click => {
+              if (!onEvent || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+              click.preventDefault(); onEvent();
+            }}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a>}
             <span className="shrink-0 rounded-full bg-brand-strong px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm">Awards</span>
           </div>
         </div>
       </nav>
 
-      <main className="container max-w-6xl mx-auto flex-1 px-4 py-6 sm:py-8 print-full-width print-scale" style={{ "--print-zoom": String(activePeriod ? printZoomForAwardPeriod(activePeriod) : 0.72) } as CSSProperties}>
+      <main className="container max-w-6xl mx-auto flex-1 px-4 py-6 sm:py-8 print-full-width print-scale" style={{ "--print-zoom": String(activePeriod?.type === "event" ? 0.72 : activePeriod ? printZoomForAwardPeriod(activePeriod) : 0.72) } as CSSProperties}>
         <div className="mb-5 flex items-start gap-3">
           <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow"><Trophy className="h-6 w-6" /></span>
           <div className="min-w-0 flex-1"><h2 className="font-display text-2xl font-extrabold text-foreground sm:text-3xl">SolidMemory Awards</h2></div>
@@ -63,7 +69,7 @@ export function AwardsPage({ snapshot, onHome }: { snapshot: PublicSiteSnapshot;
         {!activePeriod ? <EmptyAwards /> : <>
           <AwardPeriodSelector periods={periods} active={activePeriod} onSelect={setActiveKey} />
           <div ref={resultsRef} role="region" aria-label={`Results: ${activePeriod.label}`} tabIndex={-1} className="scroll-mt-20">
-            <AwardPeriodView period={activePeriod} lists={lists} />
+            {activePeriod.type === "event" ? <section className="event-award-view"><h3 className="mb-4 font-display text-xl font-bold text-brand-deep sm:text-2xl">{activePeriod.label}</h3><EventSummary event={activePeriod.event} published /><EventRankingTable event={activePeriod.event} entries={[...activePeriod.event.entries].sort((a, b) => a.rank - b.rank)} published /></section> : <AwardPeriodView period={activePeriod} lists={lists} />}
           </div>
           <AwardsArchive periods={periods} active={activePeriod} onSelect={selectArchived} />
         </>}

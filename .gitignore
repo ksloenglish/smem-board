@@ -3,3 +3,4 @@ dist/
 src/generated/public-data.json
 *.tsbuildinfo
 .DS_Store
+.event-verification/

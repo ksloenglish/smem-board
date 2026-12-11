@@ -34,6 +34,29 @@ export type LeaderboardMeta = {
 
 export type AwardType = "monthly" | "annual" | "s6final";
 
+export type EventCriterion = "daysWithExerciseDone" | "firstAttempted" | "allAttempted";
+export type EventEntry = {
+  rank: number;
+  class: string;
+  eName: string;
+  cName: string;
+  daysWithExerciseDone: number;
+  firstAttempted: number;
+  allAttempted: number;
+};
+export type PublicEvent = {
+  key: string;
+  title: string;
+  startMs: number;
+  endMs: number;
+  prize: string;
+  winningPlaces: number;
+  criteria: EventCriterion[];
+  updatedAt: number | null;
+  entries: EventEntry[];
+  schoolYear: string;
+};
+
 export type AwardWinnerDTO = {
   rank: number;
   form: string;
@@ -75,6 +98,19 @@ export type AwardPeriodDTO = {
   latestGeneratedAt: number | null;
 };
 
+/** UI-only wrapper; the exported PublicEvent has no additional fields. */
+export type EventAwardPeriod = {
+  periodKey: string;
+  type: "event";
+  label: string;
+  schoolYear: string;
+  startMs: number;
+  endMs: number;
+  published: true;
+  event: PublicEvent;
+};
+export type SelectableAwardPeriod = AwardPeriodDTO | EventAwardPeriod;
+
 export type PublicSiteSnapshot = {
   version: 1;
   generatedAt: number;
@@ -86,4 +122,8 @@ export type PublicSiteSnapshot = {
     periods: AwardPeriodDTO[];
     winnersByPeriod: Record<string, AwardListDTO[]>;
   };
+  /** Absent in legacy snapshots; null means no event is enabled. */
+  event?: PublicEvent | null;
+  /** Only explicitly published results/winners, never drafts. */
+  eventAwards?: PublicEvent[];
 };

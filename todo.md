@@ -19,3 +19,10 @@
 
 - [x] Apply HKT-based abbreviated monthly and summer dates and short annual school years on recent and archived buttons only.
 - [x] Verify exact labels, preserved full dates and school-year headings, desktop/mobile selections and portrait-A4 printing.
+
+## Special events — December 2026
+- [x] Show Event immediately before Top 20 only when enabled, with dates, prize, criteria, inclusive winning positions and responsive top ten.
+- [x] Add published event awards without changing the existing Awards archive and print behaviour.
+- [ ] Verify with synthetic data, desktop/mobile and portrait A4; deploy and verify the enabled Christmas event.
+  - [x] Complete synthetic-only desktop/mobile/portrait-A4 verification and all type/privacy/test/build checks.
+  - [ ] Deploy and perform live verification.
