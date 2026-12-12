@@ -22,7 +22,7 @@
 .event-orbit > svg { width: 5rem; height: 5rem; color: #fcd34d; stroke-width: 1.2; filter: drop-shadow(0 4px 12px #fbbf2460); }
 .event-awards-link { display: inline-flex; align-items: center; gap: .5rem; max-width: 100%; padding: .75rem 1rem; background: #9a3412; color: #fff; border-radius: .75rem; font-weight: 700; font-size: .875rem; }
 .event-summary, .event-award-view { overflow-wrap: anywhere; }
-.event-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem .5rem; padding: 1rem 1.25rem; border: 1px solid #f5ce80; border-radius: 1rem; background: #fffbeb; color: #78350f; }
+.event-summary { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .65rem .5rem; padding: 1rem 1.25rem; border: 1px solid #f5ce80; border-radius: 1rem; background: #fffbeb; color: #78350f; }
 .event-detail { display: flex; flex-basis: 100%; align-items: flex-start; gap: .55rem; min-width: 0; margin: 0; font-size: .9375rem; line-height: 1.5; }
 /* Reserve readable eligibility space; enlarged text can move the link to its own row. */
 .event-detail-eligibility { flex: 1 1 8rem; min-width: min(100%, 8rem); }

@@ -337,6 +337,16 @@ def synthetic_workspace(destination):
     generated.parent.mkdir(parents=True, exist_ok=True)
     generated.write_text(json.dumps(snapshot()) + '\n')
 
+def equal_detail_text_gaps(page):
+    measured = page.locator('.event-summary').evaluate('''card=>{
+      const text=[...card.querySelectorAll(':scope > p > span')].map(e=>e.getBoundingClientRect());
+      return {gaps:text.slice(1).map((r,i)=>r.top-text[i].bottom),rowGap:parseFloat(getComputedStyle(card).rowGap)};
+    }''')
+    assert len(measured['gaps']) == 2
+    assert abs(measured['gaps'][0] - measured['gaps'][1]) <= .25, f'Unequal detail text gaps: {measured}'
+    assert all(abs(gap - measured['rowGap']) <= .25 for gap in measured['gaps']), f'Detail text gap is offset by alignment: {measured}'
+    return measured['gaps']
+
 def details_geometry(page, width, kind='all-forms', text_scale=1, require_side_by_side=False, allow_existing_header_overflow=False):
     """Check genuine wrapping layout and every rendered text line, not a visual overlay."""
     card = page.locator('.event-summary')
@@ -356,7 +366,7 @@ def details_geometry(page, width, kind='all-forms', text_scale=1, require_side_b
     assert side_by_side or fallback, 'Eligibility and More Details overlap'
     if require_side_by_side:
         assert side_by_side, f'{width}px all-form Eligibility and More Details must share a row'
-        assert abs(rect['y'] + rect['height']/2 - last['y'] - last['height']/2) <= 1, 'Details link is not vertically aligned with Eligibility'
+        assert abs(rect['y'] - last['y']) <= 1, 'Details link is not top-aligned with Eligibility'
         assert abs(rect['height'] - 32) <= .1, 'More Details must be visually 32px high at default text size'
     else:
         assert rect['height'] >= 32 * text_scale - .1, 'Enlarged link was clipped to its default height'
@@ -368,6 +378,7 @@ def details_geometry(page, width, kind='all-forms', text_scale=1, require_side_b
     assert len(lines) == 3 and lines[0].bounding_box()['y'] < lines[1].bounding_box()['y'] < last['y'], 'Detail order changed'
     awards = lines[1].bounding_box()
     assert rect['y'] >= awards['y'] + awards['height'], 'More Details intrudes into Awards text'
+    text_gaps = equal_detail_text_gaps(page)
     # Check all individual line fragments, including wrapping strong labels and long words.
     assert card.evaluate('''card=>{
       const outer=card.getBoundingClientRect();
@@ -402,7 +413,7 @@ def details_geometry(page, width, kind='all-forms', text_scale=1, require_side_b
     return dict(width=width, kind=kind, textScale=text_scale, button=rect, card=bounds,
                 eligibility=last, rightGap=right_gap, bottomGap=bottom_gap,
                 visualHeight=rect['height'], sideBySide=side_by_side, fallback=fallback,
-                existingHeaderOverflow=existing_header_overflow)
+                textGaps=text_gaps, existingHeaderOverflow=existing_header_overflow)
 
 def event_details_checks(page, context, load_fixture, runtime_root):
     url = 'https://example.org/event-details'
@@ -448,6 +459,7 @@ def event_details_checks(page, context, load_fixture, runtime_root):
             load_fixture(snapshot(event=event(**missing)))
             assert page.locator('.event-summary > p').count() == 3
             assert page.get_by_role('link', name='More Details', exact=True).count() == 0
+            equal_detail_text_gaps(page)
             overflow(page)
         publication = event(detailsUrl=url, entries=[entry(1, 1), entry(2, 2)])
         load_fixture(snapshot(event=event(detailsUrl=url), eventAwards=[publication]), 'awards/')
@@ -526,7 +538,7 @@ def event_details_checks(page, context, load_fixture, runtime_root):
     text = subprocess.check_output(['pdftotext', '-layout', str(OUT / 'event-details.pdf'), '-'], text=True)
     assert 'More Details' not in text and url not in text, 'Details link printed'
     (OUT / 'event-details-geometry.json').write_text(json.dumps(geometry, indent=2) + '\n')
-    (OUT / 'event-details-summary.txt').write_text('PASS synthetic-only Event More Details: 1366/768/390/320px 32px-high compact right-aligned link beside Eligibility in genuine wrapping flex layout, three preserved details in DOM order; 8px horizontal padding; all S1-S6 fit side-by-side at 320px, non-consecutive/long/unbroken text safe, 150%/200% root-text enlargement uses natural fallback as needed, 200%/400% desktop zoom-equivalent CSS viewport reflow, no Event overlap/clipping/card scrollbars and no page overflow at default text or zoom-equivalent widths; href/target/rel, Shift+Tab/focus-visible/Enter/new tab/no opener; omitted/null absent; 10 unsafe URL cases contract-rejected and EventView defence hides only link; no link on published Awards/monthly boards; unchanged ranking and table headings; print hidden on one portrait A4 with all three rows/dates/eligibility/timestamp retained. LIMITATION: at 320px/200% root text the existing school-name header span causes page overflow even with the Event card removed; explicitly reported, not fixed in this Event-only task, Event card stays contained. Browser zoom is tested by equivalent CSS viewport reflow, not an interactive browser zoom control. No private snapshot or existing bundles read, no live access, credentials, Git mutations or deployment.\n')
+    (OUT / 'event-details-summary.txt').write_text('PASS synthetic-only Event More Details: 1366/768/390/320px 32px-high compact right-aligned link beside Eligibility in genuine wrapping flex layout, three preserved details in DOM order with equal measured text gaps and a top-aligned Eligibility/button row; 8px horizontal padding; all S1-S6 fit side-by-side at 320px, non-consecutive/long/unbroken text safe, 150%/200% root-text enlargement uses natural fallback as needed, 200%/400% desktop zoom-equivalent CSS viewport reflow, no Event overlap/clipping/card scrollbars and no page overflow at default text or zoom-equivalent widths; href/target/rel, Shift+Tab/focus-visible/Enter/new tab/no opener; omitted/null absent; 10 unsafe URL cases contract-rejected and EventView defence hides only link; no link on published Awards/monthly boards; unchanged ranking and table headings; print hidden on one portrait A4 with all three rows/dates/eligibility/timestamp retained. LIMITATION: at 320px/200% root text the existing school-name header span causes page overflow even with the Event card removed; explicitly reported, not fixed in this Event-only task, Event card stays contained. Browser zoom is tested by equivalent CSS viewport reflow, not an interactive browser zoom control. No private snapshot or existing bundles read, no live access, credentials, Git mutations or deployment.\n')
     print('PASS print: one portrait A4, More Details and URL absent, original three lines/date/eligibility/ranking/timestamp retained', flush=True)
 
 OUT.mkdir(exist_ok=True)

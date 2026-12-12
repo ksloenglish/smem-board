@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AwardsPage } from '../AwardsPage';
@@ -57,6 +58,12 @@ describe('safe public Event details URLs', () => {
 });
 
 describe('Event-only More Details button', () => {
+  it('top-aligns the shared eligibility/button row so a taller button cannot enlarge the preceding text gap', () => {
+    const css = readFileSync(new URL('../event.css', import.meta.url), 'utf8');
+    const summary = css.match(/\.event-summary\s*\{([^}]+)\}/)?.[1];
+    expect(summary).toMatch(/align-items:\s*flex-start\s*;/);
+    expect(summary).not.toMatch(/align-items:\s*center\s*;/);
+  });
   it.each(['upcoming', 'live', 'closed'] as const)('renders a safe anchor after three preserved details in DOM order, alongside Eligibility in the %s Event box', state => {
     const event = syntheticEvent({ detailsUrl: ` ${detailsUrl} ` });
     const nowMs = state === 'upcoming' ? event.startMs - 1 : state === 'closed' ? event.endMs + 1 : event.startMs;
