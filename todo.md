@@ -83,6 +83,8 @@ The actual release checkout also passed pnpm check/test/build (242 tests), priva
 ## Equal Event detail spacing — 12 December 2026
 - [x] Correct the measured extra text gap above Eligibility caused by vertical centring next to the 32px More Details button; keep the compact inline layout.
 - [x] Add persistent equal-text-gap and top-alignment regressions, verify responsive/keyboard/portrait-A4 states and run type/privacy/tests/build.
-- [ ] Deploy and measure both actual live text gaps before finalising release records.
+- [x] Deploy and measure both actual live text gaps before finalising release records.
 
 Diagnosis: the declared flex row gap was equal, but align-items:center moved the 22.5px Eligibility text down within the 32px button row. Live text gaps measured 10.39/15.14px on desktop and 8.80/13.55px at 390px. Top alignment removes that extra visual spacing while preserving the compact button and safe wrapping. All 243 tests, type/privacy checks and production build pass; permanent browser regressions now measure both rendered text gaps in all 38 geometry cases, plus missing-link states. Desktop/phone, keyboard, link safety and one-page portrait-A4 hiding pass; safe cards inspected. The previously documented extreme-text header limitation is unchanged.
+
+Pages run 48915113656 deployed f33c141 successfully. Live text gaps are now 10.39/10.39px at 1366 and 768px, and 8.80/8.80px at 390 and 320px. The 32px More Details button remains safely alongside Eligibility; its exact Christmas href, keyboard focus/activation, new-tab/no-opener protection and print hiding pass. Safe live desktop/320px cards inspected. Existing compact menus, dates, routing and Event/regular Awards one-page portrait-A4 printing pass at all four widths with no browser errors. No backend, saved configuration, ranking, data or schedule changes.
