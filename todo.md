@@ -53,6 +53,8 @@ Local checks passed: 113 tests, type and privacy checks, production build, synth
 - [x] Place Event before Leaderboards in the Awards menu only when an event is enabled.
 - [x] Verify type/privacy/tests/build, keyboard navigation, desktop/tablet/390px/320px menus and portrait-A4 printing.
 - [x] Use compact HKT competition dates on Event and Awards, omitting repeated months/years where unambiguous (e.g. 18-31 Dec 2026), and retain both months when needed.
-- [ ] Deploy and check the live menus, compact Event/Awards dates and portrait-A4 printing.
+- [x] Deploy and check the live menus, compact Event/Awards dates and portrait-A4 printing.
 
 Local verification passed: 142 tests across 11 files, type/privacy checks, production build and complete synthetic Chromium verification at 1366, 768, 390 and 320 pixels. Form controls are centred 36px circles, other controls use 10px horizontal padding, row gaps are 4px and separators retain 6px actual space on each side. Both menus are narrower; Awards fits at 320px and the levels menu remains independently scrollable. Enter/Space/Tab, focus, routing/back history, event-enabled and legacy states, HKT date boundaries and compact printed periods pass. Safe desktop/phone navigation screenshots were inspected. No backend, ranking, schedule, data or stored award-window changes.
+
+Pages deployment succeeded. Live verification at 1366, 768, 390 and 320 pixels confirmed circular form controls, compact gaps and padding, Event → Leaderboards → Awards order, keyboard selection/routing, compact dates matching the competition metadata and no page-level overflow. Actual Event and regular Awards print compact dates on one portrait-A4 sheet with menus hidden. No browser errors; no student rows were logged or retained in screenshots.
