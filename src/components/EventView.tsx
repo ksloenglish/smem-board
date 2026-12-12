@@ -32,7 +32,7 @@ export function EventView({ event, publication, onAwards, nowMs }: { event: Publ
         {content.text && <p className="event-intro">{content.text}</p>}
       </div>
     </section>
-    <div className="mt-5"><EventSummary event={event} /></div>
+    <div className="mt-5"><EventSummary event={event} showDetailsLink /></div>
     {state === 'upcoming' && <p className="mt-3 text-right text-xs text-muted-foreground">Last updated: {formatHkt(event.updatedAt)} HKT</p>}
     {state === 'upcoming' ? <div className="mt-5 rounded-2xl border border-brand/25 bg-white p-6 text-center"><CalendarClock aria-hidden="true" className="mx-auto mb-2 h-7 w-7 text-brand-strong" /><h3 className="font-display text-lg font-bold text-brand-deep">The starting line is almost here</h3><p className="mt-1 text-sm text-muted-foreground">No event rankings are shown before the competition starts.</p></div> : <>
       {state === 'closed' && <a className="event-awards-link mt-5" href={`${publicViewHref('awards', import.meta.env.BASE_URL)}${publication ? `?event=${encodeURIComponent(publication.key)}` : ''}`} onClick={click => { if (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return; click.preventDefault(); onAwards(publication?.key); }}>{publication ? 'View official published winners in Awards' : 'Check Awards for published results'}<ArrowRight aria-hidden="true" className="h-4 w-4" /></a>}

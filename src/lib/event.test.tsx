@@ -91,7 +91,7 @@ describe('public event contract and ranking presentation', () => {
       expect(html).not.toMatch(/<th[^>]*>[^<]*<span/);
     }
     const html = renderToStaticMarkup(<EventSummary event={{ ...event, criteria: ['allAttempted', 'daysWithExerciseDone', 'firstAttempted'] }} />);
-    expect(html).toContain('<ol class="event-priorities"><li>All Attempted</li><li>Days with Exercise Done</li><li>First Attempted</li></ol>');
+    expect(html).toContain('<ol class="event-priorities"><li>All Attempted Words</li><li>Days with Exercise Done</li><li>First Attempted Words</li></ol>');
     expect(html).not.toContain('cumulative lifetime total'); expect(html).toContain('Eligibility:</strong> S1 - S6');
     expect(html).toContain('<details class="event-ranking-priority no-print">');
     expect(html).toContain('<span>Ranking priority</span>'); expect(html).not.toContain('highest first');

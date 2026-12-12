@@ -3,8 +3,8 @@ import { formatCompetitionPeriod } from './brand';
 
 export const EVENT_CRITERIA: Record<EventCriterion, string> = {
   daysWithExerciseDone: 'Days with Exercise Done',
-  firstAttempted: 'First Attempted',
-  allAttempted: 'All Attempted',
+  firstAttempted: 'First Attempted Words',
+  allAttempted: 'All Attempted Words',
 };
 export type EventState = 'upcoming' | 'live' | 'closed';
 export function eventState(event: PublicEvent, nowMs: number): EventState {

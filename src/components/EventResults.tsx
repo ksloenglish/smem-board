@@ -1,14 +1,17 @@
-import { Award, CalendarRange, Check, ChevronDown, Gift, ListOrdered, Trophy } from 'lucide-react';
+import { Award, CalendarRange, Check, ChevronDown, ExternalLink, Gift, ListOrdered, Trophy } from 'lucide-react';
 import type { EventEntry, PublicEvent } from '../types';
 import { EVENT_CRITERIA, eventAwardsLabel, eventEligibilityLabel, eventPeriodLabel } from '../lib/event';
 import { formatHkt } from '../lib/brand';
+import { safeEventDetailsUrl } from '../lib/publicSnapshotContract.mjs';
 
-export function EventSummary({ event }: { event: PublicEvent }) {
+export function EventSummary({ event, showDetailsLink = false }: { event: PublicEvent; showDetailsLink?: boolean }) {
+  const detailsUrl = showDetailsLink ? safeEventDetailsUrl(event.detailsUrl) : null;
   return <>
     <section className="event-summary" aria-label="Event competition details">
       <p className="event-detail event-detail-period"><CalendarRange aria-hidden="true" /><span><strong>Competition period:</strong> {eventPeriodLabel(event)}</span></p>
       <p className="event-detail"><Gift aria-hidden="true" /><span><strong>Awards:</strong> {eventAwardsLabel(event)}</span></p>
       <p className="event-detail"><Award aria-hidden="true" /><span><strong>Eligibility:</strong> {eventEligibilityLabel(event)}</span></p>
+      {detailsUrl && <a className="event-details-link no-print" href={detailsUrl} target="_blank" rel="noopener noreferrer">More Details<ExternalLink aria-hidden="true" /></a>}
     </section>
     <details className="event-ranking-priority no-print">
       <summary><ListOrdered aria-hidden="true" /><span>Ranking priority</span><ChevronDown aria-hidden="true" className="event-disclosure-chevron" /></summary>

@@ -9,6 +9,9 @@ import json
 import pathlib
 import re
 import subprocess
+import sys
+import shutil
+import tempfile
 import time
 import urllib.request
 from playwright.sync_api import sync_playwright
@@ -17,6 +20,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / '.event-verification'
 BASE = 'http://127.0.0.1:4178/smem-board/'
 LABELS = ['Days with Exercise Done', 'First Attempted', 'All Attempted']
+PRIORITY_LABELS = ['Days with Exercise Done', 'First Attempted Words', 'All Attempted Words']
+DETAILS_ONLY = '--details-only' in sys.argv
 ARCHIVE = 'main > details:has(> summary :text-is("Awards archive"))'
 
 def hkt(value):
@@ -259,7 +264,7 @@ def ranking_disclosure(page):
     page.keyboard.press('Enter')
     assert disclosure.get_attribute('open') is not None
     assert disclosure.locator('ol').is_visible()
-    assert disclosure.locator('ol li').all_text_contents() == LABELS
+    assert disclosure.locator('ol li').all_text_contents() == PRIORITY_LABELS
     assert disclosure.locator('ol').evaluate('e=>getComputedStyle(e).listStyleType') == 'decimal'
     page.keyboard.press('Space')
     assert disclosure.get_attribute('open') is None, 'Space must collapse native disclosure'
@@ -314,9 +319,130 @@ def print_check(page, name, expected, rows=None, name_prefix='Synthetic Student'
     subprocess.run(['pdftoppm','-scale-to','1200','-png','-singlefile',str(pdf),str(OUT / f'{name}-a4')], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     page.emulate_media(media='screen')
 
+def synthetic_workspace(destination):
+    """Mirror source only: never read the private snapshot, existing dist or ignored files."""
+    paths = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT).decode().split('\0')
+    for name in set(paths):
+        if not name or name == 'src/generated/public-data.json' or name.startswith(('dist/', '.event-verification/')):
+            continue
+        if not (name.startswith(('src/', 'scripts/', 'public/', 'awards/', 'event/')) or name in ['package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'vite.config.ts', 'index.html']):
+            continue
+        source = ROOT / name
+        if source.is_file():
+            target = destination / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+    (destination / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
+    generated = destination / 'src/generated/public-data.json'
+    generated.parent.mkdir(parents=True, exist_ok=True)
+    generated.write_text(json.dumps(snapshot()) + '\n')
+
+def event_details_checks(page, context, load_fixture, runtime_root):
+    url = 'https://example.org/event-details'
+    context.route(url, lambda route: route.fulfill(status=200, content_type='text/html', body='<title>Synthetic details target</title>'))
+    geometry = []
+    for width in [1366, 768, 390, 320]:
+        page.set_viewport_size({'width': width, 'height': 900})
+        value = event(detailsUrl='  ' + url + '  ')
+        load_fixture(snapshot(event=value))
+        card = page.locator('.event-summary')
+        button = card.get_by_role('link', name='More Details', exact=True, include_hidden=True)
+        assert page.get_by_role('link', name='More Details', exact=True).count() == 1
+        assert button.get_attribute('href') == url and button.get_attribute('target') == '_blank'
+        assert set(button.get_attribute('rel').split()) == {'noopener', 'noreferrer'}
+        assert button.evaluate('e=>e.parentElement.classList.contains("event-summary")&&e===e.parentElement.lastElementChild&&e.previousElementSibling.matches("p.event-detail")'), 'More Details is not last inside the details box'
+        assert card.locator(':scope > p').all_text_contents() == ['Competition period: 20 Dec 2026-2 Jan 2027', 'Awards: $50 book coupon (3 Winners)', 'Eligibility: S1 - S6']
+        assert card.locator('p').count() == 3
+        rect = button.bounding_box()
+        bounds = card.bounding_box()
+        css = card.evaluate('e=>{const c=getComputedStyle(e);return {right:parseFloat(c.paddingRight)+parseFloat(c.borderRightWidth),bottom:parseFloat(c.paddingBottom)+parseFloat(c.borderBottomWidth)};}')
+        last = card.locator('p').last.bounding_box()
+        assert rect['height'] >= 44, 'More Details has an unsafe touch height'
+        assert rect['y'] >= last['y'] + last['height'], 'More Details overlaps the three original lines'
+        right_gap = bounds['x'] + bounds['width'] - rect['x'] - rect['width']
+        bottom_gap = bounds['y'] + bounds['height'] - rect['y'] - rect['height']
+        assert abs(right_gap - css['right']) <= 1 and abs(bottom_gap - css['bottom']) <= 1, 'More Details is not bottom-right within card padding'
+        assert rect['x'] >= bounds['x'] and rect['width'] < bounds['width'], 'More Details is clipped or full-width'
+        overflow(page)
+        # Shift+Tab reaches the anchor from the following native disclosure.
+        page.keyboard.press('Tab')
+        page.locator('.event-ranking-priority > summary').focus()
+        page.keyboard.press('Shift+Tab')
+        focus = button.evaluate('e=>{const c=getComputedStyle(e);return {active:e===document.activeElement,visible:e.matches(":focus-visible"),style:c.outlineStyle,width:parseFloat(c.outlineWidth),offset:parseFloat(c.outlineOffset)};}')
+        assert focus == {'active': True, 'visible': True, 'style': 'solid', 'width': 3, 'offset': 3}, 'More Details has no visible keyboard focus'
+        with context.expect_page() as popup_info:
+            page.keyboard.press('Enter')
+        popup = popup_info.value
+        popup.wait_for_load_state()
+        assert popup.url == url, 'More Details opens the wrong URL'
+        assert popup.evaluate('window.opener===null'), 'External tab retains an opener'
+        popup.close()
+        metric_labels(page)
+        ranking_disclosure(page)
+        page.locator('.event-summary').screenshot(path=str(OUT / f'event-details-card-{width}.png'))
+        screenshot(page, f'event-details-{width}.png')
+        geometry.append(dict(width=width, button=rect, card=bounds, rightGap=right_gap, bottomGap=bottom_gap, touchHeight=rect['height']))
+        page.emulate_media(media='print')
+        assert 'no-print' in button.get_attribute('class').split()
+        assert not button.is_visible() and button.evaluate('e=>getComputedStyle(e).display') == 'none'
+        page.emulate_media(media='screen')
+        for missing in [{}, {'detailsUrl': None}]:
+            load_fixture(snapshot(event=event(**missing)))
+            assert page.locator('.event-summary > p').count() == 3
+            assert page.get_by_role('link', name='More Details', exact=True).count() == 0
+            overflow(page)
+        publication = event(detailsUrl=url, entries=[entry(1, 1), entry(2, 2)])
+        load_fixture(snapshot(event=event(detailsUrl=url), eventAwards=[publication]), 'awards/')
+        assert page.locator('.event-award-view').count() == 1
+        assert page.get_by_role('link', name='More Details', exact=True).count() == 0, 'Details button leaked into published Awards'
+        load_fixture(menu_snapshot(event=event(detailsUrl=url)), '')
+        assert page.get_by_role('link', name='More Details', exact=True).count() == 0, 'Details button leaked into monthly leaderboards'
+        print(f'PASS More Details {width}px: bottom-right inside card, original three lines, compact >=44px touch, no overflow, keyboard focus/Enter/new tab/no opener, print hidden, absent missing/null, Event-only', flush=True)
+    invalid = ['javascript:alert(1)', 'data:text/html,unsafe', '/event-details', '//example.org/event-details', 'https://user:pass@example.org/event-details', 'https://@example.org/event-details', 'https://example.org/event-details\n', 'https://example.org/\x00details', 'https://example.org/\x7fdetails', 'https://example.org/' + 'a' * 2049]
+    # Invalid snapshots are rejected by the contract. Separately mount the real
+    # EventView with invalid props to verify its defence-in-depth hides only the link.
+    for value in invalid:
+        fixture = event(detailsUrl=value)
+        result = page.evaluate('''async event=>{
+          const contract=await import('/smem-board/src/lib/publicSnapshotContract.mjs');
+          let rejected=false;
+          try{contract.assertPublicEvent(event);}catch{rejected=true;}
+          return {safe:contract.safeEventDetailsUrl(event.detailsUrl),rejected};
+        }''', fixture)
+        assert result == {'safe': None, 'rejected': True}
+        body = "import React from 'react'; import {EventView} from './components/EventView'; import './styles.css'; import './event.css'; export default function App(){ return React.createElement(EventView,{event:" + json.dumps(fixture) + ",onAwards:()=>{},nowMs:" + str(hkt('2026-12-23T20:15:00')) + "});}"
+        (runtime_root / 'src/EventDetailsHarness.tsx').write_text(body)
+        def invalid_props(route):
+            route.fulfill(status=200, content_type='application/javascript', body="export {default} from '/smem-board/src/EventDetailsHarness.tsx';")
+        context.route('**/src/App.tsx*', invalid_props)
+        try:
+            page.goto(BASE + 'event/', wait_until='networkidle')
+            assert page.locator('.event-summary > p').count() == 3
+            assert page.get_by_role('link', name='More Details', exact=True).count() == 0
+            overflow(page)
+        finally:
+            context.unroute('**/src/App.tsx*', invalid_props)
+    print(f'PASS {len(invalid)} unsafe URL cases: strict browser contract rejection and real EventView prop defence with three lines preserved/no button', flush=True)
+    page.set_viewport_size({'width': 1366, 'height': 900})
+    value = event(detailsUrl=url, entries=[entry(i + 1, i + 1) for i in range(3)])
+    load_fixture(snapshot(event=value))
+    page.emulate_media(media='print')
+    assert not page.get_by_role('link', name='More Details', exact=True, include_hidden=True).is_visible()
+    page.emulate_media(media='screen')
+    print_check(page, 'event-details', ['Synthetic Winter Word Challenge', '20 Dec 2026-2 Jan 2027', 'Eligibility: S1 - S6'], rows=3, event_update=value['updatedAt'], check_update=True)
+    text = subprocess.check_output(['pdftotext', '-layout', str(OUT / 'event-details.pdf'), '-'], text=True)
+    assert 'More Details' not in text and url not in text, 'Details link printed'
+    (OUT / 'event-details-geometry.json').write_text(json.dumps(geometry, indent=2) + '\n')
+    (OUT / 'event-details-summary.txt').write_text('PASS synthetic-only Event More Details: 1366/768/390/320px bottom-right INSIDE competition card after three preserved lines; compact 44px touch target, no overflow, href/target/rel, Shift+Tab/focus-visible/Enter/new tab/no opener; omitted/null absent; 10 unsafe URL cases contract-rejected and EventView defence hides only link; no link on published Awards/monthly boards; updated ranking-priority Words captions and unchanged table headings; print hidden on one portrait A4 with all three rows/dates/eligibility/timestamp retained. No private snapshot or existing bundles read, no live access, credentials, Git mutations or deployment.\n')
+    print('PASS print: one portrait A4, More Details and URL absent, original three lines/date/eligibility/ranking/timestamp retained', flush=True)
+
 OUT.mkdir(exist_ok=True)
-(OUT/'summary.txt').write_text('Synthetic-only Chromium verification is running; no completed result yet.\n')
-server = subprocess.Popen(['pnpm','exec','vite','--host','127.0.0.1','--port','4178','--strictPort'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+summary_path = OUT / ('event-details-summary.txt' if DETAILS_ONLY else 'summary.txt')
+summary_path.write_text('Synthetic-only Chromium verification is running; no completed result yet.\n')
+workspace = tempfile.TemporaryDirectory(prefix='smem-event-browser-')
+runtime_root = pathlib.Path(workspace.name)
+synthetic_workspace(runtime_root)
+server = subprocess.Popen(['pnpm','exec','vite','--host','127.0.0.1','--port','4178','--strictPort'], cwd=runtime_root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 try:
     for _ in range(100):
         if server.poll() is not None:
@@ -351,6 +477,15 @@ try:
             assert not failures, 'Browser runtime error'
             if path:
                 no_schedule(page)
+        if DETAILS_ONLY:
+            def load_details(value, path='event/'):
+                global fixture
+                fixture = value
+                load(path)
+            event_details_checks(page, context, load_details, runtime_root)
+            assert not failures, 'Browser runtime error'
+            browser.close()
+            raise SystemExit(0)
         menu_geometry = []
         for width in [1366,768,390,320]:
             page.set_viewport_size({'width':width,'height':900})
@@ -651,7 +786,7 @@ try:
         assert not banner_failures, '; '.join(banner_failures)
     (OUT/'summary.txt').write_text('Synthetic-only Chromium verification passed: desktop 1366px/tablet 768px/mobile 390px/320px, 36x36 centred monthly circles only, rounded pill controls with 10px horizontal padding, 4px row/column gap and <=7px actual separator gaps accounting for hidden mobile Monthly label, narrower menus than reconstructed legacy, all/partial/S6-hidden/enabled/disabled/legacy states, independent horizontal scrolling with every control reachable, Enter/Space/Tab selection and settled 3px focus-visible outline, Event/Awards/Leaderboards order/routes and browser back, no page overflow and print navigation hidden; desktop/320px compact same-month/same-day/cross-month/cross-year HKT competition dates across Event, regular Awards CriteriaCard and published Event with matching portrait-A4 text and preserved period selector labels. Prior checks preserved: US browser timezone, compact upcoming Christmas banner <=125px desktop/tablet and <=170px phones, no schedule/empty hero footer in any state, exact single event.updatedAt HKT/ISO timestamp above provisional tables with aria-describedby, deliberately different generatedAt/browser clocks and HKT date boundary, honest null timestamps with/without rows, published bottom timestamp unchanged across widths and portrait A4, exact three-line metadata, keyboard disclosure, eligibility, live/upcoming/closed/disabled privacy, ties, navigation/history, published redirect, <=3/>3 awards, archive/focus, no overflow and regular portrait A4. No live checks, private snapshot reads, commits or deployment.\n')
 except Exception as error:
-    (OUT/'summary.txt').write_text('Synthetic-only Chromium verification failed: ' + str(error) + '\nNo live checks, private snapshot reads, commits or deployment.\n')
+    summary_path.write_text('Synthetic-only Chromium verification failed: ' + str(error) + '\nNo live checks, private snapshot reads, commits or deployment.\n')
     raise
 finally:
     import os
@@ -659,3 +794,4 @@ finally:
     if server.poll() is None:
         os.killpg(server.pid,signal.SIGTERM)
         server.wait(timeout=15)
+    workspace.cleanup()

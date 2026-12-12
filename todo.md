@@ -58,3 +58,12 @@ Local checks passed: 113 tests, type and privacy checks, production build, synth
 Local verification passed: 142 tests across 11 files, type/privacy checks, production build and complete synthetic Chromium verification at 1366, 768, 390 and 320 pixels. Form controls are centred 36px circles, other controls use 10px horizontal padding, row gaps are 4px and separators retain 6px actual space on each side. Both menus are narrower; Awards fits at 320px and the levels menu remains independently scrollable. Enter/Space/Tab, focus, routing/back history, event-enabled and legacy states, HKT date boundaries and compact printed periods pass. Safe desktop/phone navigation screenshots were inspected. No backend, ranking, schedule, data or stored award-window changes.
 
 Pages deployment succeeded. Live verification at 1366, 768, 390 and 320 pixels confirmed circular form controls, compact gaps and padding, Event → Leaderboards → Awards order, keyboard selection/routing, compact dates matching the competition metadata and no page-level overflow. Actual Event and regular Awards print compact dates on one portrait-A4 sheet with menus hidden. No browser errors; no student rows were logged or retained in screenshots.
+
+## Event More Details button — 12 December 2026
+- [x] Accept the optional safe Event details URL while retaining legacy snapshot support.
+- [x] Add a compact More Details button at the bottom right of the Event competition-details box; hide it when no link is configured and in print.
+- [x] Verify synthetic URL safety, desktop/tablet/phone/320px placement, keyboard/link behaviour and portrait-A4 output with all type/privacy/test/build checks.
+- [ ] Deploy after the configurable Admin setting is live and verify the current Christmas link on the actual student site.
+- [x] Change ranking-priority items 2 and 3 to First Attempted Words and All Attempted Words without changing criterion identifiers, ranking logic or table headings.
+
+239 tests across 12 files, type/privacy checks and production build pass in the release checkout. Synthetic Chromium verification at 1366, 768, 390 and 320 pixels confirms exact bottom-right placement, 44px touch height, safe href/new-tab/no-opener behaviour, keyboard focus/activation, absent legacy/null/unsafe links and one portrait-A4 sheet with the button hidden. The button is Event-only; historical Awards and the existing three detail lines remain unchanged. Desktop and narrow-phone synthetic cards were visually inspected.

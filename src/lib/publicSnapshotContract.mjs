@@ -11,14 +11,30 @@ function requireContract(ok, message) {
 function exactKeys(value, keys, label) {
   requireContract(object(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)), `Invalid ${label} public fields.`);
 }
+/** Reject unsafe links before URL parsing can discard controls or reinterpret separators. */
+export function safeEventDetailsUrl(value) {
+  if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f]/.test(value)) return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 2048 || trimmed.includes('\\') || !/^https?:\/\/[^/\s?#]+(?:[/?#]|$)/i.test(trimmed)) return null;
+  try {
+    const url = new URL(trimmed);
+    const authority = trimmed.split('/')[2].split(/[?#]/)[0];
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password || authority.includes('@')) return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
 export function assertPublicEvent(event, winnersOnly = false) {
-  exactKeys(event, object(event) && Object.hasOwn(event, 'eligibleForms') ? [...eventKeys, 'eligibleForms'] : eventKeys, 'event');
+  const optionalKeys = ['eligibleForms', 'detailsUrl'].filter(key => object(event) && Object.hasOwn(event, key));
+  exactKeys(event, [...eventKeys, ...optionalKeys], 'event');
   for (const key of ['key', 'title', 'prize', 'schoolYear']) requireContract(typeof event[key] === 'string' && event[key].trim().length > 0, 'Invalid event text.');
   requireContract(number(event.startMs) && number(event.endMs) && event.endMs >= event.startMs, 'Invalid event period.');
   requireContract(event.updatedAt === null || number(event.updatedAt), 'Invalid event update time.');
   requireContract(count(event.winningPlaces) && event.winningPlaces > 0, 'Invalid event winning places.');
   requireContract(Array.isArray(event.criteria) && event.criteria.length > 0 && event.criteria.every(metric => metrics.includes(metric)) && new Set(event.criteria).size === event.criteria.length, 'Invalid event criteria.');
   if (Object.hasOwn(event, 'eligibleForms')) requireContract(Array.isArray(event.eligibleForms) && event.eligibleForms.length > 0 && event.eligibleForms.every(form => Number.isInteger(form) && form >= 1 && form <= 6) && new Set(event.eligibleForms).size === event.eligibleForms.length, 'Invalid event eligible forms.');
+  if (Object.hasOwn(event, 'detailsUrl')) requireContract(event.detailsUrl === null || safeEventDetailsUrl(event.detailsUrl) !== null, 'Invalid event details URL.');
   requireContract(Array.isArray(event.entries), 'Invalid event entries.');
   for (const entry of event.entries) {
     exactKeys(entry, entryKeys, 'event entry');
