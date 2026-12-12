@@ -10,7 +10,7 @@ export function EventSummary({ event, showDetailsLink = false }: { event: Public
     <section className="event-summary" aria-label="Event competition details">
       <p className="event-detail event-detail-period"><CalendarRange aria-hidden="true" /><span><strong>Competition period:</strong> {eventPeriodLabel(event)}</span></p>
       <p className="event-detail"><Gift aria-hidden="true" /><span><strong>Awards:</strong> {eventAwardsLabel(event)}</span></p>
-      <p className="event-detail"><Award aria-hidden="true" /><span><strong>Eligibility:</strong> {eventEligibilityLabel(event)}</span></p>
+      <p className="event-detail event-detail-eligibility"><Award aria-hidden="true" /><span><strong>Eligibility:</strong> {eventEligibilityLabel(event)}</span></p>
       {detailsUrl && <a className="event-details-link no-print" href={detailsUrl} target="_blank" rel="noopener noreferrer">More Details<ExternalLink aria-hidden="true" /></a>}
     </section>
     <details className="event-ranking-priority no-print">

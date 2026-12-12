@@ -57,7 +57,7 @@ describe('safe public Event details URLs', () => {
 });
 
 describe('Event-only More Details button', () => {
-  it.each(['upcoming', 'live', 'closed'] as const)('renders an exact safe anchor after all three lines INSIDE the %s Event details box', state => {
+  it.each(['upcoming', 'live', 'closed'] as const)('renders a safe anchor after three preserved details in DOM order, alongside Eligibility in the %s Event box', state => {
     const event = syntheticEvent({ detailsUrl: ` ${detailsUrl} ` });
     const nowMs = state === 'upcoming' ? event.startMs - 1 : state === 'closed' ? event.endMs + 1 : event.startMs;
     const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={nowMs} />);
@@ -65,11 +65,28 @@ describe('Event-only More Details button', () => {
     expect(card).toBeDefined();
     expect(card!.match(/<p /g)).toHaveLength(3);
     expect(card).toContain(`<a class="event-details-link no-print" href="${detailsUrl}" target="_blank" rel="noopener noreferrer">More Details<svg`);
+    expect(card).toMatch(/<p class="event-detail event-detail-eligibility">.*?<strong>Eligibility:<\/strong> S1 - S6<\/span><\/p><a class="event-details-link no-print"/s);
     expect(card!.indexOf('event-details-link')).toBeGreaterThan(card!.lastIndexOf('</p>'));
     expect(card).toMatch(/<\/svg><\/a>$/);
     expect(stripTags(card!)).toBe('Competition period: 20 Dec 2026-2 Jan 2027Awards: $50 book coupon (3 Winners)Eligibility: S1 - S6More Details');
     expect(html.match(/More Details/g)).toHaveLength(1);
     expect(html.indexOf('event-details-link')).toBeLessThan(html.indexOf('event-ranking-priority'));
+  });
+  it.each([
+    [[1, 3, 5], 'S1, S3, S5'],
+    [[1, 2, 4, 6], 'S1 - S2, S4, S6'],
+    [[1, 3, 4, 6], 'S1, S3 - S4, S6'],
+  ] as const)('preserves non-consecutive eligibility %j and long awards for natural wrapping', (forms, label) => {
+    const prize = 'A deliberately long synthetic prize name for safe narrow-screen wrapping';
+    const event = syntheticEvent({ detailsUrl, eligibleForms: [...forms], prize });
+    const before = JSON.stringify(event);
+    const html = renderToStaticMarkup(<EventSummary event={event} showDetailsLink />);
+    const card = html.match(/<section class="event-summary"[^>]*>(.*?)<\/section>/s)?.[1];
+    expect(card!.match(/<p /g)).toHaveLength(3);
+    expect(stripTags(card!)).toBe(`Competition period: 20 Dec 2026-2 Jan 2027Awards: ${prize} (3 Winners)Eligibility: ${label}More Details`);
+    expect(card).toContain('<p class="event-detail event-detail-eligibility">');
+    expect(card).toContain(`href="${detailsUrl}" target="_blank" rel="noopener noreferrer"`);
+    expect(JSON.stringify(event)).toBe(before);
   });
   it.each([null, ...invalidUrls])('hides absent/unsafe prop case %# and preserves the original three detail lines', value => {
     const event = { ...syntheticEvent(), detailsUrl: value } as Parameters<typeof EventView>[0]['event'];

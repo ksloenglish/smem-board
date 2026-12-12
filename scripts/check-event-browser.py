@@ -337,6 +337,73 @@ def synthetic_workspace(destination):
     generated.parent.mkdir(parents=True, exist_ok=True)
     generated.write_text(json.dumps(snapshot()) + '\n')
 
+def details_geometry(page, width, kind='all-forms', text_scale=1, require_side_by_side=False, allow_existing_header_overflow=False):
+    """Check genuine wrapping layout and every rendered text line, not a visual overlay."""
+    card = page.locator('.event-summary')
+    button = card.get_by_role('link', name='More Details', exact=True)
+    eligibility = card.locator('.event-detail-eligibility')
+    rect = button.bounding_box()
+    bounds = card.bounding_box()
+    last = eligibility.bounding_box()
+    css = card.evaluate('''e=>{const c=getComputedStyle(e);return {
+      right:parseFloat(c.paddingRight)+parseFloat(c.borderRightWidth),
+      bottom:parseFloat(c.paddingBottom)+parseFloat(c.borderBottomWidth),
+      display:c.display,wrap:c.flexWrap,gap:parseFloat(c.columnGap)};}''')
+    assert css['display'] == 'flex' and css['wrap'] == 'wrap', 'Details require a genuine wrapping flex layout'
+    assert button.evaluate('e=>{const c=getComputedStyle(e);return !["absolute","fixed"].includes(c.position)&&c.transform==="none"&&parseFloat(c.marginTop)>=0;}'), 'Details link uses an overlay instead of layout'
+    side_by_side = rect['x'] >= last['x'] + last['width'] + css['gap'] - 1 and min(rect['y'] + rect['height'], last['y'] + last['height']) > max(rect['y'], last['y'])
+    fallback = rect['y'] >= last['y'] + last['height'] + css['gap'] - 1
+    assert side_by_side or fallback, 'Eligibility and More Details overlap'
+    if require_side_by_side:
+        assert side_by_side, f'{width}px all-form Eligibility and More Details must share a row'
+        assert abs(rect['y'] + rect['height']/2 - last['y'] - last['height']/2) <= 1, 'Details link is not vertically aligned with Eligibility'
+        assert abs(rect['height'] - 32) <= .1, 'More Details must be visually 32px high at default text size'
+    else:
+        assert rect['height'] >= 32 * text_scale - .1, 'Enlarged link was clipped to its default height'
+    right_gap = bounds['x'] + bounds['width'] - rect['x'] - rect['width']
+    bottom_gap = bounds['y'] + bounds['height'] - rect['y'] - rect['height']
+    assert abs(right_gap - css['right']) <= 1, 'More Details is not right aligned within card padding'
+    assert rect['x'] >= bounds['x'] and rect['width'] < bounds['width'], 'More Details is clipped or full-width'
+    lines = card.locator(':scope > p').all()
+    assert len(lines) == 3 and lines[0].bounding_box()['y'] < lines[1].bounding_box()['y'] < last['y'], 'Detail order changed'
+    awards = lines[1].bounding_box()
+    assert rect['y'] >= awards['y'] + awards['height'], 'More Details intrudes into Awards text'
+    # Check all individual line fragments, including wrapping strong labels and long words.
+    assert card.evaluate('''card=>{
+      const outer=card.getBoundingClientRect();
+      if(card.scrollWidth>card.clientWidth+1||card.scrollHeight>card.clientHeight+1)return false;
+      return [...card.querySelectorAll('p, p > span, p > svg, a, a > svg')].every(e=>{
+        const b=e.getBoundingClientRect();
+        if(b.left<outer.left-1||b.right>outer.right+1||b.top<outer.top-1||b.bottom>outer.bottom+1)return false;
+        if(e.matches('p > span')){
+          const range=document.createRange();range.selectNodeContents(e);
+          return [...range.getClientRects()].every(r=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1);
+        }
+        return true;
+      });
+    }'''), 'Details content is clipped, overflowing or has an internal scrollbar'
+    existing_header_overflow = None
+    if page.evaluate('document.documentElement.scrollWidth > window.innerWidth'):
+        card.screenshot(path=str(OUT / f'event-details-overflow-{width}-{text_scale}.png'), style='nav { visibility: hidden !important; }')
+        offenders = page.evaluate('''()=>[...document.querySelectorAll('body > *, main, .event-view > *, header *')]
+          .map(e=>{const b=e.getBoundingClientRect();return {tag:e.tagName,class:e.className,x:b.x,right:b.right,header:!!e.closest('header')};})
+          .filter(b=>b.x<0||b.right>innerWidth+1)''')
+        # Header is outside this Event-only change. Confirm it overflows even with the card removed.
+        independent = card.evaluate('''e=>{const original=e.style.display,before=document.documentElement.scrollWidth;
+          e.style.display='none';const withoutCard=document.documentElement.scrollWidth;e.style.display=original;
+          return before===withoutCard;}''')
+        if not (allow_existing_header_overflow and width == 320 and text_scale == 2 and independent
+                and offenders and all(o['header'] and o['tag'] == 'SPAN' and o['class'] == 'text-white/95' for o in offenders)):
+            raise AssertionError(f'{width}px/{text_scale}x page-level overflow outside checked card bounds: {offenders}')
+        existing_header_overflow = offenders
+        print(f'LIMITATION 320px/200% root text: existing school-name header span overflows to {offenders[0]["right"]:.2f}px even without Event card; Event content is contained', flush=True)
+    else:
+        overflow(page)
+    return dict(width=width, kind=kind, textScale=text_scale, button=rect, card=bounds,
+                eligibility=last, rightGap=right_gap, bottomGap=bottom_gap,
+                visualHeight=rect['height'], sideBySide=side_by_side, fallback=fallback,
+                existingHeaderOverflow=existing_header_overflow)
+
 def event_details_checks(page, context, load_fixture, runtime_root):
     url = 'https://example.org/event-details'
     context.route(url, lambda route: route.fulfill(status=200, content_type='text/html', body='<title>Synthetic details target</title>'))
@@ -353,17 +420,8 @@ def event_details_checks(page, context, load_fixture, runtime_root):
         assert button.evaluate('e=>e.parentElement.classList.contains("event-summary")&&e===e.parentElement.lastElementChild&&e.previousElementSibling.matches("p.event-detail")'), 'More Details is not last inside the details box'
         assert card.locator(':scope > p').all_text_contents() == ['Competition period: 20 Dec 2026-2 Jan 2027', 'Awards: $50 book coupon (3 Winners)', 'Eligibility: S1 - S6']
         assert card.locator('p').count() == 3
-        rect = button.bounding_box()
-        bounds = card.bounding_box()
-        css = card.evaluate('e=>{const c=getComputedStyle(e);return {right:parseFloat(c.paddingRight)+parseFloat(c.borderRightWidth),bottom:parseFloat(c.paddingBottom)+parseFloat(c.borderBottomWidth)};}')
-        last = card.locator('p').last.bounding_box()
-        assert rect['height'] >= 44, 'More Details has an unsafe touch height'
-        assert rect['y'] >= last['y'] + last['height'], 'More Details overlaps the three original lines'
-        right_gap = bounds['x'] + bounds['width'] - rect['x'] - rect['width']
-        bottom_gap = bounds['y'] + bounds['height'] - rect['y'] - rect['height']
-        assert abs(right_gap - css['right']) <= 1 and abs(bottom_gap - css['bottom']) <= 1, 'More Details is not bottom-right within card padding'
-        assert rect['x'] >= bounds['x'] and rect['width'] < bounds['width'], 'More Details is clipped or full-width'
-        overflow(page)
+        measured = details_geometry(page, width, require_side_by_side=True)
+        assert button.evaluate('e=>{const c=getComputedStyle(e);return parseFloat(c.paddingLeft)===8&&parseFloat(c.paddingRight)===8;}'), 'More Details horizontal padding is not compact'
         # Shift+Tab reaches the anchor from the following native disclosure.
         page.keyboard.press('Tab')
         page.locator('.event-ranking-priority > summary').focus()
@@ -379,9 +437,9 @@ def event_details_checks(page, context, load_fixture, runtime_root):
         popup.close()
         metric_labels(page)
         ranking_disclosure(page)
-        page.locator('.event-summary').screenshot(path=str(OUT / f'event-details-card-{width}.png'))
+        page.locator('.event-summary').screenshot(path=str(OUT / f'event-details-card-{width}.png'), style='nav { visibility: hidden !important; }')
         screenshot(page, f'event-details-{width}.png')
-        geometry.append(dict(width=width, button=rect, card=bounds, rightGap=right_gap, bottomGap=bottom_gap, touchHeight=rect['height']))
+        geometry.append(measured)
         page.emulate_media(media='print')
         assert 'no-print' in button.get_attribute('class').split()
         assert not button.is_visible() and button.evaluate('e=>getComputedStyle(e).display') == 'none'
@@ -397,7 +455,42 @@ def event_details_checks(page, context, load_fixture, runtime_root):
         assert page.get_by_role('link', name='More Details', exact=True).count() == 0, 'Details button leaked into published Awards'
         load_fixture(menu_snapshot(event=event(detailsUrl=url)), '')
         assert page.get_by_role('link', name='More Details', exact=True).count() == 0, 'Details button leaked into monthly leaderboards'
-        print(f'PASS More Details {width}px: bottom-right inside card, original three lines, compact >=44px touch, no overflow, keyboard focus/Enter/new tab/no opener, print hidden, absent missing/null, Event-only', flush=True)
+        print(f'PASS More Details {width}px: {measured["button"]["width"]:.2f}x{measured["visualHeight"]:.2f}px beside Eligibility, card {measured["card"]["height"]:.2f}px, right gap {measured["rightGap"]:.2f}px; no overflow, keyboard focus/Enter/new tab/no opener, print hidden, absent missing/null, Event-only', flush=True)
+    long_prize = 'A deliberately long synthetic prize name for safe narrow-screen wrapping '
+    scopes = [([1, 3, 5], 'S1, S3, S5'), ([1, 2, 4, 6], 'S1 - S2, S4, S6'), ([1, 3, 4, 6], 'S1, S3 - S4, S6')]
+    for width in [1366, 768, 390, 320]:
+        page.set_viewport_size({'width': width, 'height': 900})
+        for forms, label in scopes:
+            value = event(detailsUrl=url, eligibleForms=forms, prize=long_prize * 2 + 'SyntheticUnbrokenPrize' * 8, entries=[])
+            load_fixture(snapshot(event=value))
+            assert page.locator('.event-detail-eligibility').inner_text() == 'Eligibility: ' + label
+            assert page.locator('.event-summary > p').count() == 3
+            geometry.append(details_geometry(page, width, kind='non-consecutive-' + '-'.join(map(str, forms))))
+        # Future longer/localised eligibility must also stay safe; this is synthetic DOM text only.
+        page.locator('.event-detail-eligibility > span').evaluate('e=>e.append(" — synthetic extended eligibility conditions for safe wrapping " + "SyntheticUnbrokenEligibility".repeat(5))')
+        geometry.append(details_geometry(page, width, kind='extended-eligibility'))
+        if width in [1366, 320]:
+            page.locator('.event-summary').screenshot(path=str(OUT / f'event-details-long-card-{width}.png'), style='nav { visibility: hidden !important; }')
+        for scale in [1.5, 2]:
+            for forms, label in [(None, 'S1 - S6'), scopes[1]]:
+                extra = {} if forms is None else {'eligibleForms': forms, 'prize': long_prize * 2}
+                load_fixture(snapshot(event=event(detailsUrl=url, entries=[], **extra)))
+                page.evaluate('(size)=>document.documentElement.style.fontSize=size+"px"', 16 * scale)
+                assert page.locator('.event-detail-eligibility').inner_text() == 'Eligibility: ' + label
+                measured = details_geometry(page, width, kind='enlarged-' + ('all-forms' if forms is None else 'non-consecutive'), text_scale=scale, allow_existing_header_overflow=True)
+                geometry.append(measured)
+                if width == 320 and scale == 2:
+                    assert measured['fallback'], '200% text at 320px must safely wrap the link onto its own row'
+                    page.locator('.event-summary').screenshot(path=str(OUT / f'event-details-text-200-{"all" if forms is None else "subset"}-320.png'), style='nav { visibility: hidden !important; }')
+        print(f'PASS {width}px: three non-consecutive scopes, long/unbroken Awards and extended Eligibility; 150%/200% root-text enlargement for all/subset forms, safe side-by-side or natural fallback, no clipping/overlap/scrollbars', flush=True)
+    # Browser zoom reflows a desktop to a smaller CSS viewport; DPR alone is not zoom.
+    for desktop_width, zoom in [(1366, 2), (1280, 4)]:
+        width = int(desktop_width / zoom)
+        page.set_viewport_size({'width': width, 'height': 900})
+        load_fixture(snapshot(event=event(detailsUrl=url)))
+        measured = details_geometry(page, width, kind=f'zoom-reflow-{zoom}x', require_side_by_side=True)
+        geometry.append(measured)
+        print(f'PASS {zoom * 100}% desktop zoom equivalent: {desktop_width}px reflowed to {width} CSS px, compact side-by-side/no overflow', flush=True)
     invalid = ['javascript:alert(1)', 'data:text/html,unsafe', '/event-details', '//example.org/event-details', 'https://user:pass@example.org/event-details', 'https://@example.org/event-details', 'https://example.org/event-details\n', 'https://example.org/\x00details', 'https://example.org/\x7fdetails', 'https://example.org/' + 'a' * 2049]
     # Invalid snapshots are rejected by the contract. Separately mount the real
     # EventView with invalid props to verify its defence-in-depth hides only the link.
@@ -433,7 +526,7 @@ def event_details_checks(page, context, load_fixture, runtime_root):
     text = subprocess.check_output(['pdftotext', '-layout', str(OUT / 'event-details.pdf'), '-'], text=True)
     assert 'More Details' not in text and url not in text, 'Details link printed'
     (OUT / 'event-details-geometry.json').write_text(json.dumps(geometry, indent=2) + '\n')
-    (OUT / 'event-details-summary.txt').write_text('PASS synthetic-only Event More Details: 1366/768/390/320px bottom-right INSIDE competition card after three preserved lines; compact 44px touch target, no overflow, href/target/rel, Shift+Tab/focus-visible/Enter/new tab/no opener; omitted/null absent; 10 unsafe URL cases contract-rejected and EventView defence hides only link; no link on published Awards/monthly boards; updated ranking-priority Words captions and unchanged table headings; print hidden on one portrait A4 with all three rows/dates/eligibility/timestamp retained. No private snapshot or existing bundles read, no live access, credentials, Git mutations or deployment.\n')
+    (OUT / 'event-details-summary.txt').write_text('PASS synthetic-only Event More Details: 1366/768/390/320px 32px-high compact right-aligned link beside Eligibility in genuine wrapping flex layout, three preserved details in DOM order; 8px horizontal padding; all S1-S6 fit side-by-side at 320px, non-consecutive/long/unbroken text safe, 150%/200% root-text enlargement uses natural fallback as needed, 200%/400% desktop zoom-equivalent CSS viewport reflow, no Event overlap/clipping/card scrollbars and no page overflow at default text or zoom-equivalent widths; href/target/rel, Shift+Tab/focus-visible/Enter/new tab/no opener; omitted/null absent; 10 unsafe URL cases contract-rejected and EventView defence hides only link; no link on published Awards/monthly boards; unchanged ranking and table headings; print hidden on one portrait A4 with all three rows/dates/eligibility/timestamp retained. LIMITATION: at 320px/200% root text the existing school-name header span causes page overflow even with the Event card removed; explicitly reported, not fixed in this Event-only task, Event card stays contained. Browser zoom is tested by equivalent CSS viewport reflow, not an interactive browser zoom control. No private snapshot or existing bundles read, no live access, credentials, Git mutations or deployment.\n')
     print('PASS print: one portrait A4, More Details and URL absent, original three lines/date/eligibility/ranking/timestamp retained', flush=True)
 
 OUT.mkdir(exist_ok=True)
