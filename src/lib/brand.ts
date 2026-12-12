@@ -26,6 +26,24 @@ export function formatHktDate(ms: number | null | undefined): string {
   }).format(new Date(ms));
 }
 
+/** Presentation only: keep the exact stored competition window unchanged. */
+export function formatCompetitionPeriod(startMs: number, endMs: number): string {
+  const format = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Hong_Kong", day: "numeric", month: "short", year: "numeric",
+  });
+  const parts = (ms: number) => {
+    const values = Object.fromEntries(format.formatToParts(ms).map(part => [part.type, part.value]));
+    return { day: values.day, month: values.month.replace("Sept", "Sep"), year: values.year };
+  };
+  const start = parts(startMs);
+  const end = parts(endMs);
+  if (start.year === end.year && start.month === end.month) {
+    return `${start.day === end.day ? start.day : `${start.day}-${end.day}`} ${end.month} ${end.year}`;
+  }
+  if (start.year === end.year) return `${start.day} ${start.month}-${end.day} ${end.month} ${end.year}`;
+  return `${start.day} ${start.month} ${start.year}-${end.day} ${end.month} ${end.year}`;
+}
+
 export type BoardTab = {
   key: string;
   short: string;

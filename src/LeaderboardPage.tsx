@@ -43,20 +43,20 @@ export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEve
       <SiteHeader onHome={() => selectBoard("monthly-1")} />
       <nav aria-label="Leaderboard menu" className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="container max-w-6xl mx-auto px-4">
-          <div className="flex items-center gap-2 overflow-x-auto py-3">
+          <div className="public-menu-items flex items-center gap-1 overflow-x-auto py-3">
             {snapshot.event && <><a href={publicViewHref("event", import.meta.env.BASE_URL)} aria-current={eventActive ? "page" : undefined} onClick={click => {
               if (!onEvent || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
               click.preventDefault(); onEvent();
-            }} className={cn("event-menu-link shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors", eventActive && "event-menu-active")}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a><span role="separator" aria-orientation="vertical" data-event-separator="true" className="mx-2 h-5 w-px shrink-0 bg-border" /></>}
-            <span className="mr-1 hidden shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:inline">Monthly</span>
+            }} className={cn("public-menu-button event-menu-link shrink-0 rounded-full text-sm font-semibold transition-colors", eventActive && "event-menu-active")}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a><span role="separator" aria-orientation="vertical" data-event-separator="true" className="public-menu-separator mx-0.5 h-5 w-px shrink-0 bg-border" /></>}
+            <span className="hidden shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:inline">Monthly</span>
             {availableMonthly.map(tab => (
-              <TabButton key={tab.key} active={!eventActive && activeKey === tab.key} onClick={() => selectBoard(tab.key)}>{tab.short}</TabButton>
+              <TabButton key={tab.key} circular active={!eventActive && activeKey === tab.key} onClick={() => selectBoard(tab.key)}>{tab.short}</TabButton>
             ))}
-            <span className="mx-2 h-5 w-px shrink-0 bg-border" />
+            <span role="separator" aria-orientation="vertical" className="public-menu-separator mx-0.5 h-5 w-px shrink-0 bg-border" />
             {SPECIAL_TABS.map(tab => (
               <TabButton key={tab.key} active={!eventActive && activeKey === tab.key} onClick={() => selectBoard(tab.key)}>{tab.short}</TabButton>
             ))}
-            <span className="mx-2 h-5 w-px shrink-0 bg-border" />
+            <span role="separator" aria-orientation="vertical" className="public-menu-separator mx-0.5 h-5 w-px shrink-0 bg-border" />
             <a
               href={publicViewHref("awards", import.meta.env.BASE_URL)}
               onClick={event => {
@@ -64,7 +64,7 @@ export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEve
                 event.preventDefault();
                 onAwards();
               }}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-br from-amber-400 to-amber-500 px-3.5 py-1.5 text-sm font-semibold text-amber-950 shadow-sm transition-all duration-200 hover:from-amber-300 hover:to-amber-400 active:scale-[0.97]"
+              className="public-menu-button inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-br from-amber-400 to-amber-500 text-sm font-semibold text-amber-950 shadow-sm transition-all duration-200 hover:from-amber-300 hover:to-amber-400 active:scale-[0.97]"
             >
               <Trophy className="h-3.5 w-3.5" /> Awards
             </a>
@@ -124,10 +124,11 @@ export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEve
   );
 }
 
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+function TabButton({ active, onClick, children, circular = false }: { active: boolean; onClick: () => void; children: ReactNode; circular?: boolean }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active} className={cn(
-      "shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
+      "public-menu-button shrink-0 rounded-full text-sm font-semibold transition-all duration-200 active:scale-[0.97]",
+      circular && "public-menu-circle",
       active ? "bg-brand-strong text-white shadow-sm" : "bg-card text-muted-foreground ring-1 ring-border hover:bg-accent hover:text-foreground"
     )}>{children}</button>
   );

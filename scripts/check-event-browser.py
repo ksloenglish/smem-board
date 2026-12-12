@@ -106,6 +106,140 @@ def screenshot(page, name):
     page.evaluate('window.scrollTo({top:0,behavior:"instant"})')
     page.screenshot(path=str(OUT / name), full_page=True)
 
+def menu_screenshot(page, name):
+    """Capture navigation only, never a student results region."""
+    page.evaluate('window.scrollTo({top:0,behavior:"instant"})')
+    page.locator('.public-menu-items').evaluate('e=>e.scrollLeft=0')
+    page.wait_for_timeout(250)  # settle the existing 200ms colour/focus transitions
+    page.locator('nav').screenshot(path=str(OUT / name))
+
+def menu_snapshot(forms=(1,2,3,4,5,6), **extra):
+    keys = [f'monthly-{form}' for form in forms] + ['annual','wordsmith']
+    boards = [dict(boardKey=key, kind='monthly' if key.startswith('monthly') else key,
+                   form=key.split('-')[1] if key.startswith('monthly') else None,
+                   title=f'Monthly S{key.split("-")[1]} Leaderboard' if key.startswith('monthly') else 'K S Lo Top 20 Leaderboard' if key == 'annual' else 'Wordsmith',
+                   period='Synthetic competition period', reportTime=None, fetchedAt=None, entries=[]) for key in keys]
+    return snapshot(leaderboard=dict(meta=dict(availableBoards=keys,s6Visible=6 in forms,lastUpdated=None),boards=boards), **extra)
+
+def compact_menu(page, width, forms=None, enabled=False, event_active=False, awards=False):
+    nav = page.get_by_role('navigation', name='Awards menu' if awards else 'Leaderboard menu', include_hidden=True)
+    assert nav.count() == 1 and 'no-print' in nav.get_attribute('class').split()
+    row = nav.locator('.public-menu-items')
+    row.evaluate('e=>e.scrollLeft=0')
+    geometry = row.evaluate('''row=>{
+      const rect=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height,right:b.right};};
+      const visible=[...row.children].filter(e=>getComputedStyle(e).display!=='none');
+      const css=getComputedStyle(row);
+      const controls=[...row.querySelectorAll('.public-menu-button')].map(e=>{
+        const c=getComputedStyle(e),b=rect(e),range=document.createRange();range.selectNodeContents(e);
+        const text=range.getBoundingClientRect();
+        return {label:e.textContent.trim(),tag:e.tagName,circle:e.classList.contains('public-menu-circle'),...b,
+          padding:[parseFloat(c.paddingLeft),parseFloat(c.paddingRight)],minWidth:parseFloat(c.minWidth),
+          radii:[c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomLeftRadius,c.borderBottomRightRadius].map(parseFloat),
+          textCenter:[text.x+text.width/2,text.y+text.height/2],pressed:e.getAttribute('aria-pressed'),current:e.getAttribute('aria-current'),href:e.getAttribute('href')};
+      });
+      const separators=[...row.querySelectorAll('[role="separator"]')].map(e=>{
+        const b=rect(e),i=visible.indexOf(e),left=rect(visible[i-1]),right=rect(visible[i+1]);
+        return {leftGap:b.x-left.right,rightGap:right.x-b.right,width:b.width,orientation:e.getAttribute('aria-orientation'),event:e.dataset.eventSeparator==='true'};
+      });
+      const extent=()=>{const children=[...row.children].filter(e=>getComputedStyle(e).display!=='none');return children.at(-1).getBoundingClientRect().right-children[0].getBoundingClientRect().left;};
+      const compactWidth=extent();
+      // Reconstruct only the tracked pre-change geometry on this synthetic DOM.
+      // No old bundle, ignored snapshot or external page is read.
+      const old=row.cloneNode(true);old.style.cssText='position:fixed;left:-10000px;top:0;width:max-content;max-width:none;overflow:visible;gap:8px;';
+      row.parentElement.appendChild(old);
+      try {
+        old.querySelectorAll('.public-menu-button').forEach(e=>{
+          e.style.width='auto';e.style.minWidth='0';e.style.height='auto';e.style.padding='6px 14px';
+          if(e.textContent.trim()==='Awards' && e.tagName==='A')e.style.gap='6px';
+        });
+        old.querySelectorAll('[role="separator"]').forEach(e=>e.style.marginInline='8px');
+        [...old.children].filter(e=>e.textContent.trim()==='Monthly').forEach(e=>e.style.marginRight='4px');
+        const children=[...old.children].filter(e=>getComputedStyle(e).display!=='none');
+        const legacyWidth=children.at(-1).getBoundingClientRect().right-children[0].getBoundingClientRect().left;
+        return {controls,separators,rowGap:parseFloat(css.rowGap),columnGap:parseFloat(css.columnGap),
+          overflowX:css.overflowX,monthlyVisible:visible.some(e=>e.textContent.trim()==='Monthly'),compactWidth,legacyWidth};
+      } finally {old.remove();}
+    }''')
+    expected = (['Event'] if enabled else []) + (['Leaderboards','Awards'] if awards else [f'S{form}' for form in forms]+['Top 20','Wordsmith','Awards'])
+    assert [c['label'] for c in geometry['controls']] == expected, f'{width}px unexpected menu controls'
+    assert geometry['rowGap'] == geometry['columnGap'] == 4, f'{width}px menu gap is not 4px'
+    assert geometry['overflowX'] == 'auto', 'Menu must allow independent horizontal scrolling'
+    assert geometry['compactWidth'] < geometry['legacyWidth'], f'{width}px menu did not become narrower'
+    for c in geometry['controls']:
+        assert abs(c['height']-36) <= .1 and c['minWidth'] == 36, f'{width}px {c["label"]}: not 36px high/min-width'
+        monthly = bool(re.fullmatch(r'S[1-6]',c['label']))
+        assert c['circle'] == monthly, f'{c["label"]}: circular styling leaked or is missing'
+        assert c['padding'] == ([0,0] if monthly else [10,10]), f'{width}px {c["label"]}: wrong horizontal padding'
+        assert all(radius >= 18 for radius in c['radii']), f'{width}px {c["label"]}: not fully rounded'
+        if monthly:
+            assert abs(c['width']-36) <= .1, f'{width}px {c["label"]}: not a 36x36 circle'
+            assert abs(c['textCenter'][0]-(c['x']+18)) <= .5 and abs(c['textCenter'][1]-(c['y']+18)) <= 1, f'{width}px {c["label"]}: label off-centre'
+    if awards:
+        assert not geometry['separators']
+        assert [(c['tag'],c['label']) for c in geometry['controls'] if c['current']=='page'] == [('SPAN','Awards')]
+        assert nav.get_by_role('link',name='Leaderboards',exact=True).get_attribute('href') == '/smem-board/'
+    else:
+        assert len(geometry['separators']) == (3 if enabled else 2)
+        assert sum(s['event'] for s in geometry['separators']) == int(enabled)
+        assert geometry['monthlyVisible'] == (width >= 640), 'Monthly heading breakpoint changed'
+        for s in geometry['separators']:
+            assert s['orientation'] == 'vertical' and s['width'] == 1
+            assert 0 <= s['leftGap'] <= 7 and 0 <= s['rightGap'] <= 7, f'{width}px separator has excessive actual visible-neighbour gaps: {s}'
+        assert nav.get_by_role('link',name='Awards',exact=True).get_attribute('href') == '/smem-board/awards/'
+        assert [c['label'] for c in geometry['controls'] if c['current']=='page'] == (['Event'] if event_active and enabled else [])
+        assert [c['label'] for c in geometry['controls'] if c['pressed']=='true'] == ([] if event_active else [f'S{forms[0]}'] if forms else [])
+    if enabled:
+        assert nav.get_by_role('link',name='Event',exact=True).get_attribute('href') == '/smem-board/event/'
+    overflow(page)
+    page.emulate_media(media='print')
+    assert not nav.is_visible() and nav.evaluate('e=>getComputedStyle(e).display') == 'none', 'Public menu remains visible in print'
+    page.emulate_media(media='screen')
+    return geometry
+
+def reachable_menu(page):
+    row = page.locator('.public-menu-items')
+    row.evaluate('e=>e.scrollLeft=0')
+    dimensions = row.evaluate('e=>({width:e.clientWidth,total:e.scrollWidth})')
+    if dimensions['total'] > dimensions['width']:
+        bounds = row.bounding_box()
+        page.mouse.move(bounds['x']+bounds['width']/2,bounds['y']+bounds['height']/2)
+        page.mouse.wheel(dimensions['total'],0)
+        page.wait_for_function('document.querySelector(".public-menu-items").scrollLeft>0')
+        assert row.evaluate('e=>e.scrollLeft+e.clientWidth>=e.scrollWidth-1'), 'Horizontal wheel/swipe-equivalent scrolling cannot reach the last control'
+        page.mouse.wheel(-dimensions['total'],0)
+        page.wait_for_function('document.querySelector(".public-menu-items").scrollLeft<=1')
+    for control in row.locator('.public-menu-button').all():
+        control.scroll_into_view_if_needed()
+        assert control.evaluate('e=>{const b=e.getBoundingClientRect(),r=e.closest(".public-menu-items").getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;}'), 'A menu control cannot be scrolled fully into view'
+    overflow(page)
+    row.evaluate('e=>e.scrollLeft=0')
+
+def circle_keyboard(page, forms):
+    nav = page.get_by_role('navigation',name='Leaderboard menu')
+    for index, form in enumerate(forms):
+        button = nav.get_by_role('button',name=f'S{form}',exact=True)
+        page.keyboard.press('Tab')  # establish keyboard, rather than pointer, modality
+        button.focus()
+        # transition-all animates outline-offset from 0 to 2px; test the settled
+        # accessible focus state, not the first frame of the existing transition.
+        page.wait_for_function('e=>parseFloat(getComputedStyle(e).outlineOffset)>=2',arg=button.element_handle(),timeout=2000)
+        style = button.evaluate('e=>{const c=getComputedStyle(e);return {active:e===document.activeElement,visible:e.matches(":focus-visible"),style:c.outlineStyle,width:parseFloat(c.outlineWidth),offset:parseFloat(c.outlineOffset),color:c.outlineColor};}')
+        assert style['active'] and style['visible'], f'S{form}: no visible keyboard focus'
+        assert style['style']=='solid' and style['width']==3 and style['offset']>=2 and style['color']!='rgba(0, 0, 0, 0)', f'S{form}: missing 3px focus-visible outline: {style}'
+        page.keyboard.press('Enter' if index % 2 == 0 else 'Space')
+        assert button.get_attribute('aria-pressed') == 'true', f'S{form}: keyboard activation did not select the circle'
+        assert nav.locator('button[aria-pressed="true"]').all_text_contents() == [f'S{form}']
+        assert page.locator('main h2').inner_text() == f'Monthly S{form} Leaderboard'
+    first = nav.get_by_role('button',name=f'S{forms[0]}',exact=True)
+    first.focus()
+    page.keyboard.press('Tab')
+    if len(forms)>1:
+        assert nav.get_by_role('button',name=f'S{forms[1]}',exact=True).evaluate('e=>e===document.activeElement'), 'Tab order skipped the next circle'
+    first.focus()
+    page.keyboard.press('Enter')
+    overflow(page)
+
 def metric_labels(page):
     assert page.locator('.event-table th').all_text_contents()[2:] == LABELS, 'Metric labels changed'
     assert page.locator('.event-table th span').count() == 0, 'Metric header suffix added'
@@ -215,7 +349,104 @@ try:
             page.goto(BASE + path, wait_until='networkidle')
             assert intercepted[0] > before, 'Synthetic snapshot interception did not run'
             assert not failures, 'Browser runtime error'
-            no_schedule(page)
+            if path:
+                no_schedule(page)
+        menu_geometry = []
+        for width in [1366,768,390,320]:
+            page.set_viewport_size({'width':width,'height':900})
+            fixture = menu_snapshot(event=event())
+            load('')
+            menu_geometry.append(dict(width=width,view='leaderboards',**compact_menu(page,width,[1,2,3,4,5,6],enabled=True)))
+            reachable_menu(page)
+            circle_keyboard(page,[1,2,3,4,5,6])
+            if width in [1366,320]:
+                menu_screenshot(page,f'public-menu-levels-{width}.png')
+            load('event/')
+            compact_menu(page,width,[1,2,3,4,5,6],enabled=True,event_active=True)
+            reachable_menu(page)
+            assert page.locator('.event-view').count() == 1
+            load('awards/')
+            menu_geometry.append(dict(width=width,view='awards',**compact_menu(page,width,enabled=True,awards=True)))
+            reachable_menu(page)
+            if width in [1366,320]:
+                menu_screenshot(page,f'public-menu-awards-{width}.png')
+            for forms in [(1,2,3,4,5),(1,3,5),(6,)]:
+                fixture = menu_snapshot(forms,event=event())
+                load('')
+                compact_menu(page,width,list(forms),enabled=True)
+                assert page.get_by_role('navigation').get_by_role('button',name='S6',exact=True).count() == int(6 in forms), 'S6 visibility did not match synthetic availability'
+                reachable_menu(page)
+                circle_keyboard(page,list(forms))
+            for extra in [{},{'event':None},{'event':None,'eventAwards':[event(entries=[])]}]:
+                fixture = menu_snapshot((1,2,3,4,5),**extra)
+                load('')
+                compact_menu(page,width,[1,2,3,4,5])
+                reachable_menu(page)
+                load('event/')
+                compact_menu(page,width,[1,2,3,4,5],event_active=True)
+                assert page.locator('.event-menu-link').count() == 0
+                assert 'No event is currently enabled' in page.locator('main').inner_text()
+                load('awards/')
+                compact_menu(page,width,awards=True)
+                reachable_menu(page)
+            fixture = menu_snapshot(event=event())
+            load('')
+            page.get_by_role('navigation').get_by_role('link',name='Event',exact=True).click()
+            assert page.url == BASE+'event/'
+            assert page.get_by_role('navigation').locator('[aria-current="page"]').inner_text() == 'Event'
+            history_length = page.evaluate('history.length')
+            page.get_by_role('navigation').get_by_role('link',name='Event',exact=True).click()
+            assert page.evaluate('history.length') == history_length, 'Current Event added duplicate history'
+            page.get_by_role('navigation').get_by_role('link',name='Awards',exact=True).click()
+            assert page.url == BASE+'awards/'
+            assert page.get_by_role('navigation').locator('[aria-current="page"]').inner_text() == 'Awards'
+            page.get_by_role('navigation').get_by_role('link',name='Event',exact=True).click()
+            assert page.url == BASE+'event/'
+            page.get_by_role('navigation').get_by_role('button',name='S3',exact=True).focus()
+            page.keyboard.press('Enter')
+            assert page.url == BASE and page.locator('main h2').inner_text() == 'Monthly S3 Leaderboard'
+            page.get_by_role('navigation').get_by_role('link',name='Awards',exact=True).click()
+            page.get_by_role('navigation').get_by_role('link',name='Leaderboards',exact=True).click()
+            assert page.url == BASE
+            for expected in ['awards/','','event/','awards/','event/','']:
+                page.go_back(wait_until='networkidle')
+                assert page.url == BASE+expected, f'{width}px back routing did not return to {expected or "Leaderboards"}'
+                assert page.get_by_role('navigation',name='Awards menu' if expected=='awards/' else 'Leaderboard menu').count() == 1
+            overflow(page)
+        (OUT/'public-menu-geometry.json').write_text(json.dumps(menu_geometry,indent=2)+'\n')
+        print('PASS compact public menus at 1366/768/390/320px: 36x36 centred form circles, rounded corners, 10px pill padding, 4px row gap, <=7px separator gaps with mobile Monthly hidden, narrower than reconstructed legacy, no page overflow, independent scrolling/all controls reachable, Enter/Space/Tab and focus-visible, all/partial/S6-hidden/enabled/disabled/legacy states, Event/Awards/Leaderboards routing and back, print nav hidden',flush=True)
+        date_cases = [('2026-12-18','2026-12-31','18-31 Dec 2026'),
+                      ('2026-12-23','2026-12-23','23 Dec 2026'),
+                      ('2026-07-01','2026-08-31','1 Jul-31 Aug 2026'),
+                      ('2026-12-20','2027-01-02','20 Dec 2026-2 Jan 2027')]
+        for width in [1366,320]:
+            page.set_viewport_size({'width':width,'height':900})
+            for index,(start,end,expected_date) in enumerate(date_cases):
+                dated_event = event(startMs=hkt(start+'T00:00:00'),endMs=hkt(end+'T23:59:59'),entries=[])
+                fixture = snapshot(event=dated_event)
+                load()
+                assert page.locator('.event-summary > p').first.inner_text() == 'Competition period: '+expected_date, 'Event competition date not compact/HKT'
+                overflow(page)
+                if width==1366:
+                    print_check(page,f'compact-date-event-{index}',[expected_date],one_page=False)
+                fixture = snapshot(eventAwards=[dated_event])
+                load('awards/')
+                assert page.locator('.event-summary > p').first.inner_text() == 'Competition period: '+expected_date, 'Published Event date not compact/HKT'
+                overflow(page)
+                if width==1366:
+                    print_check(page,f'compact-date-published-{index}',[expected_date],one_page=False)
+                dated_period = period('Synthetic full original period label',start,end)
+                empty_list = dict(awardType='vocab',formScope='1',winners=[],status='success',message=None,generatedAt=None)
+                fixture = snapshot(awards=dict(periods=[dated_period],winnersByPeriod={dated_period['periodKey']:[empty_list]}))
+                load('awards/')
+                criteria = page.locator('main button[aria-expanded]').first
+                assert 'Competition Period:' in criteria.inner_text(), 'Regular Awards CriteriaCard label changed'
+                assert criteria.locator('span.text-base').inner_text() == expected_date, 'Regular Awards CriteriaCard date not compact/HKT'
+                assert page.locator('#recent-award-periods').locator('..').get_by_role('button').get_attribute('title') == 'Synthetic full original period label', 'Stored period label was shortened'
+                overflow(page)
+                if width==1366:
+                    print_check(page,f'compact-date-regular-{index}',[expected_date],one_page=False)
+        print('PASS desktop/320px compact competition dates on Event, regular Awards CriteriaCard and published Event: same-month, same-day, cross-month and cross-year HKT windows, preserved original period labels and matching portrait-A4 print text',flush=True)
         for width in [1366, 768, 390, 320]:
             page.set_viewport_size({'width':width,'height':900})
             fixture = snapshot(event=event(), generatedAt=hkt('2026-12-25T08:11:00'))
@@ -224,7 +455,7 @@ try:
             assert page.locator('.event-table tbody tr').count() == 10
             assert page.locator('.event-winning-label').count() == 4
             metric_labels(page)
-            details_lines(page, ['Competition period: 20 December 2026 – 2 January 2027', 'Awards: $50 book coupon (3 Winners)', 'Eligibility: S1 - S6'])
+            details_lines(page, ['Competition period: 20 Dec 2026-2 Jan 2027', 'Awards: $50 book coupon (3 Winners)', 'Eligibility: S1 - S6'])
             ranking_disclosure(page)
             ranking_timestamp(page, fixture['event']['updatedAt'])
             assert '25 Dec 2026, 08:11 HKT' not in page.locator('.event-results').inner_text(), 'Used snapshot generatedAt'
@@ -250,7 +481,7 @@ try:
                 fixture = snapshot(event=christmas, generatedAt=hkt('2026-12-25T08:11:00'))
                 load()
                 assert page.locator('.event-view').get_attribute('data-event-state') == state
-                details_lines(page, ['Competition period: 18 December 2026 – 31 December 2026', 'Awards: KODAK SlideTag (5 Winners)', 'Eligibility: S1 - S6'])
+                details_lines(page, ['Competition period: 18-31 Dec 2026', 'Awards: KODAK SlideTag (5 Winners)', 'Eligibility: S1 - S6'])
                 assert page.locator('.event-schoolwide').text_content() == 'School-wide'
                 ranking_disclosure(page)
                 overflow(page)
@@ -276,7 +507,7 @@ try:
                     else:
                         assert 'Great effort. The next chapter is Awards.' in page.locator('.event-hero').inner_text()
                 if width == 1366:
-                    print_check(page, f'event-christmas-{state}', ['Christmas Word Challenge','18 December 2026','31 December 2026'], rows=0 if state == 'upcoming' else 10, one_page=False, event_update=christmas['updatedAt'], check_update=state != 'upcoming')
+                    print_check(page, f'event-christmas-{state}', ['Christmas Word Challenge','18-31 Dec 2026'], rows=0 if state == 'upcoming' else 10, one_page=False, event_update=christmas['updatedAt'], check_update=state != 'upcoming')
             browser_now = hkt('2026-12-23T20:15:00')
             # Event time crosses an HKT date boundary; generatedAt and browser time deliberately disagree.
             boundary = {**christmas, 'updatedAt':hkt('2026-12-24T00:07:00')}
@@ -363,7 +594,7 @@ try:
             overflow(page)
         page.set_viewport_size({'width':1366,'height':900})
         screenshot(page, 'event-awards-desktop.png')
-        print_check(page, 'event-awards', ['Synthetic Winter Word Challenge','20 December 2026','22 December 2026','Synthetic Student 13'],13,event_update=publication['updatedAt'],check_update=True,published=True)
+        print_check(page, 'event-awards', ['Synthetic Winter Word Challenge','20-22 Dec 2026','Synthetic Student 13'],13,event_update=publication['updatedAt'],check_update=True,published=True)
         large = event(winningPlaces=10,entries=[entry(i+1,i+1) for i in range(9)]+[entry(10,i) for i in range(10,51)])
         large['entries'][0]['eName'] = 'Synthetic Student 1 Extraordinarily Long Synthetic Family Name For Wrapping'
         fixture = snapshot(eventAwards=[large])
@@ -405,20 +636,20 @@ try:
             assert page.get_by_role('region',name='Results: '+old['title']).bounding_box()['y'] < archive.bounding_box()['y']
             overflow(page)
             screenshot(page, f'event-archive-{width}.png')
-        print_check(page,'event-archive',['Synthetic Summer Word Challenge','1 July 2026','31 August 2026','Eligibility: S1, S3, S5','Official published winners'],3)
+        print_check(page,'event-archive',['Synthetic Summer Word Challenge','1 Jul-31 Aug 2026','Eligibility: S1, S3, S5','Official published winners'],3)
         archive.get_by_role('button',name='1 Jul - 31 Aug 26',exact=True).click()
         assert page.locator('.award-table tbody tr').count() == 30
-        print_check(page,'regular-summer',['1 July 2026','31 August 2026'],30)
+        print_check(page,'regular-summer',['1 Jul-31 Aug 2026'],30)
         archive.get_by_role('button',name='Annual Awards 25-26',exact=True).click()
         assert page.locator('.award-table tbody tr').count() == 6
-        print_check(page,'regular-annual',['1 September 2025','31 August 2026'],6,name_prefix='Test ')
+        print_check(page,'regular-annual',['1 Sep 2025-31 Aug 2026'],6,name_prefix='Test ')
         page.get_by_role('button',name='Nov 26',exact=True).click()
         assert page.locator('.award-table tbody tr').count() == 30
-        print_check(page,'regular-monthly',['1 November 2026','30 November 2026'],30)
+        print_check(page,'regular-monthly',['1-30 Nov 2026'],30)
         print('PASS >3 awards, recorded-year archive, full event title/date selection, keyboard/focus, regular summer/annual/monthly single A4',flush=True)
         browser.close()
         assert not banner_failures, '; '.join(banner_failures)
-    (OUT/'summary.txt').write_text('Synthetic-only Chromium verification passed: desktop 1366px/tablet 768px/mobile 390px/320px, US browser timezone, compact upcoming Christmas banner <=125px desktop/tablet and <=170px phones, no schedule/empty hero footer in any state, exact single event.updatedAt HKT/ISO timestamp above provisional tables with aria-describedby, deliberately different generatedAt/browser clocks and HKT date boundary, honest null timestamps with/without rows, published bottom timestamp unchanged across widths and portrait A4, exact three-line metadata, keyboard disclosure, eligibility, live/upcoming/closed/disabled privacy, ties, navigation/history, published redirect, <=3/>3 awards, archive/focus, no overflow and regular portrait A4. No live checks, private snapshot reads, commits or deployment.\n')
+    (OUT/'summary.txt').write_text('Synthetic-only Chromium verification passed: desktop 1366px/tablet 768px/mobile 390px/320px, 36x36 centred monthly circles only, rounded pill controls with 10px horizontal padding, 4px row/column gap and <=7px actual separator gaps accounting for hidden mobile Monthly label, narrower menus than reconstructed legacy, all/partial/S6-hidden/enabled/disabled/legacy states, independent horizontal scrolling with every control reachable, Enter/Space/Tab selection and settled 3px focus-visible outline, Event/Awards/Leaderboards order/routes and browser back, no page overflow and print navigation hidden; desktop/320px compact same-month/same-day/cross-month/cross-year HKT competition dates across Event, regular Awards CriteriaCard and published Event with matching portrait-A4 text and preserved period selector labels. Prior checks preserved: US browser timezone, compact upcoming Christmas banner <=125px desktop/tablet and <=170px phones, no schedule/empty hero footer in any state, exact single event.updatedAt HKT/ISO timestamp above provisional tables with aria-describedby, deliberately different generatedAt/browser clocks and HKT date boundary, honest null timestamps with/without rows, published bottom timestamp unchanged across widths and portrait A4, exact three-line metadata, keyboard disclosure, eligibility, live/upcoming/closed/disabled privacy, ties, navigation/history, published redirect, <=3/>3 awards, archive/focus, no overflow and regular portrait A4. No live checks, private snapshot reads, commits or deployment.\n')
 except Exception as error:
     (OUT/'summary.txt').write_text('Synthetic-only Chromium verification failed: ' + str(error) + '\nNo live checks, private snapshot reads, commits or deployment.\n')
     raise

@@ -23,7 +23,7 @@ describe('public event contract and ranking presentation', () => {
     expect(eventState(event, event.startMs)).toBe('live');
     expect(eventState(event, event.endMs)).toBe('live');
     expect(eventState(event, event.endMs + 1)).toBe('closed');
-    expect(eventPeriodLabel(event)).toBe('20 December 2026 – 2 January 2027');
+    expect(eventPeriodLabel(event)).toBe('20 Dec 2026-2 Jan 2027');
   });
   it('normally shows ten students, with all ties at a winning rank highlighted', () => {
     const entries = eventDisplayEntries(event);
@@ -171,7 +171,7 @@ describe('published event Awards integration', () => {
   });
   it('supports event-only published awards, full title, dates and every winning tie', () => {
     const html = renderToStaticMarkup(<AwardsPage snapshot={syntheticSnapshot({ eventAwards: [publication] })} onHome={() => {}} />);
-    expect(html).toContain(`Results: ${publication.title}`); expect(html).toContain('20 December 2026'); expect(html).toContain('2 January 2027');
+    expect(html).toContain(`Results: ${publication.title}`); expect(html).toContain('20 Dec 2026-2 Jan 2027');
     expect(html.match(/<tr/g)).toHaveLength(5); expect(html).toContain('Synthetic Student 4'); expect(html).not.toContain('Provisional');
     expect(html).not.toContain('Awards archive'); expect(html).toContain('Official published winners');
   });
@@ -217,9 +217,9 @@ describe('compact event metadata and eligibility', () => {
     const card = html.slice(0, html.indexOf('</section>') + 10);
     const text = card.replace(/<[^>]+>/g, '');
     expect(card.match(/<p /g)).toHaveLength(3);
-    expect(text).toBe('Competition period: 18 December 2026 – 31 December 2026Awards: KODAK SlideTag (5 Winners)Eligibility: S1 - S6');
+    expect(text).toBe('Competition period: 18-31 Dec 2026Awards: KODAK SlideTag (5 Winners)Eligibility: S1 - S6');
     for (const excluded of ['Ranking priority', 'provisional', 'Official', 'HKT', '00:00', '23:59', 'All forms', 'including all ties', 'cumulative']) expect(card).not.toContain(excluded);
-    expect(eventPeriodLabel(syntheticEvent({ startMs: Date.parse('2026-12-17T16:00:00Z'), endMs: Date.parse('2026-12-31T15:59:59Z') }))).toBe('18 December 2026 – 31 December 2026');
+    expect(eventPeriodLabel(syntheticEvent({ startMs: Date.parse('2026-12-17T16:00:00Z'), endMs: Date.parse('2026-12-31T15:59:59Z') }))).toBe('18-31 Dec 2026');
   });
   it('renders subset scope accurately in every hero state and historical pinned Awards', () => {
     const scoped = syntheticEvent({ eligibleForms: [1, 2, 3, 5], entries: [eventEntry(1, 6), eventEntry(3, 2), eventEntry(3, 4)] });

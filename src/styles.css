@@ -167,6 +167,25 @@
     min-width: 0;
   }
 
+  /* Compact public navigation; form buttons remain true circles at all widths. */
+  .public-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.25rem;
+    min-width: 2.25rem;
+    padding-inline: 0.625rem;
+    white-space: nowrap;
+  }
+  .public-menu-circle {
+    width: 2.25rem;
+    padding-inline: 0;
+  }
+  .public-menu-button:focus-visible {
+    outline: 3px solid var(--brand-strong);
+    outline-offset: 2px;
+  }
+
   @media (min-width: 640px) {
     .container {
       padding-left: 1.5rem; /* 24px - tablet padding */

@@ -1,4 +1,5 @@
 import type { EventCriterion, EventAwardPeriod, PublicEvent } from '../types';
+import { formatCompetitionPeriod } from './brand';
 
 export const EVENT_CRITERIA: Record<EventCriterion, string> = {
   daysWithExerciseDone: 'Days with Exercise Done',
@@ -23,8 +24,7 @@ export function matchingPublishedEvent(event: PublicEvent | null | undefined, aw
   return event ? awards.find(award => award.key === event.key) : undefined;
 }
 export function eventPeriodLabel(event: PublicEvent) {
-  const format = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hong_Kong', day: 'numeric', month: 'long', year: 'numeric' });
-  return `${format.format(event.startMs)} – ${format.format(event.endMs)}`;
+  return formatCompetitionPeriod(event.startMs, event.endMs);
 }
 
 /** Only legacy omission defaults to all six; the snapshot contract rejects invalid present values. */

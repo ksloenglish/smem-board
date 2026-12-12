@@ -8,7 +8,7 @@ import { AwardTable } from "./components/AwardTable";
 import { AwardPeriodSelector, AwardsArchive } from "./components/AwardPeriodSelector";
 import { groupAwardPeriods } from "./lib/awardPeriodArchive";
 import { printZoomForAwardPeriod } from "./lib/awardPrintLayout";
-import { formatHkt, formatHktDate } from "./lib/brand";
+import { formatCompetitionPeriod, formatHkt } from "./lib/brand";
 import { publicViewHref } from "./lib/route";
 import { eventAwardPeriod } from "./lib/event";
 import { EventRankingTable, EventSummary } from "./components/EventResults";
@@ -40,19 +40,19 @@ export function AwardsPage({ snapshot, onHome, onEvent, initialKey = null }: { s
   return (
     <div className="brand-backdrop flex min-h-screen flex-col">
       <SiteHeader onHome={onHome} />
-      <nav className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <nav aria-label="Awards menu" className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="container max-w-6xl mx-auto px-4">
-          <div className="flex items-center gap-2 overflow-x-auto py-3">
+          <div className="public-menu-items flex items-center gap-1 overflow-x-auto py-3">
+            {snapshot.event && <a href={publicViewHref("event", import.meta.env.BASE_URL)} className="public-menu-button event-menu-link shrink-0 rounded-full text-sm font-semibold" onClick={click => {
+              if (!onEvent || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+              click.preventDefault(); onEvent();
+            }}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a>}
             <a href={publicViewHref("leaderboards", import.meta.env.BASE_URL)} onClick={event => {
               if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
               onHome();
-            }} className="shrink-0 rounded-full bg-card px-3.5 py-1.5 text-sm font-semibold text-muted-foreground ring-1 ring-border transition-all duration-200 hover:bg-accent hover:text-foreground active:scale-[0.97]">Leaderboards</a>
-            {snapshot.event && <a href={publicViewHref("event", import.meta.env.BASE_URL)} className="event-menu-link shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold" onClick={click => {
-              if (!onEvent || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
-              click.preventDefault(); onEvent();
-            }}><Trophy aria-hidden="true" className="h-3.5 w-3.5" />Event</a>}
-            <span className="shrink-0 rounded-full bg-brand-strong px-3.5 py-1.5 text-sm font-semibold text-white shadow-sm">Awards</span>
+            }} className="public-menu-button shrink-0 rounded-full bg-card text-sm font-semibold text-muted-foreground ring-1 ring-border transition-all duration-200 hover:bg-accent hover:text-foreground active:scale-[0.97]">Leaderboards</a>
+            <span aria-current="page" className="public-menu-button shrink-0 rounded-full bg-brand-strong text-sm font-semibold text-white shadow-sm">Awards</span>
           </div>
         </div>
       </nav>
@@ -123,7 +123,7 @@ function CriteriaCard({ period, children }: { period: AwardPeriodDTO; children: 
   const [open, setOpen] = useState(false);
   return <div className="print-keep-together rounded-2xl border border-amber-300/70 bg-amber-50/80">
     <button type="button" onClick={() => setOpen(value => !value)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 rounded-2xl px-4 py-3 text-left sm:px-5">
-      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-amber-900"><CalendarRange className="h-4 w-4 shrink-0 text-brand-strong" />Competition Period:<span className="text-base font-extrabold tracking-tight text-brand-deep sm:text-lg">{formatHktDate(period.startMs)} – {formatHktDate(period.endMs)}</span></span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-amber-900"><CalendarRange className="h-4 w-4 shrink-0 text-brand-strong" />Competition Period:<span className="text-base font-extrabold tracking-tight text-brand-deep sm:text-lg">{formatCompetitionPeriod(period.startMs, period.endMs)}</span></span>
       <ChevronDown className={cn("no-print h-4 w-4 shrink-0 text-brand-strong transition-transform duration-200", open && "rotate-180")} />
     </button>
     <div className={cn("px-4 pb-4 sm:px-5 sm:pb-5", open ? "block" : "hidden print-show")}>{children}</div>
