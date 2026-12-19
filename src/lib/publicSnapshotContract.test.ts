@@ -10,7 +10,7 @@ describe('backward-compatible public snapshot event/privacy checks', () => {
     for (const field of ['enabled', 'status', 'published', 'reportLink', 'arbitrary']) {
       expect(() => assertPublicEvent({ ...syntheticEvent(), [field]: 'PRIVATE_SENTINEL' })).toThrow('Invalid event public fields.');
     }
-    expect(() => assertPublicEvent({ ...syntheticEvent(), entries: [{ ...syntheticEvent().entries[0], group: 'PRIVATE_SENTINEL' }] })).toThrow('Invalid event entry public fields.');
+    expect(() => assertPublicEvent({ ...syntheticEvent(), entries: [{ ...syntheticEvent().entries[0], classNo: 'PRIVATE_SENTINEL' }] })).toThrow('Invalid event entry public fields.');
   });
   it.each(['userId', 'openId', 'email', 'accessToken', 'refreshToken', 'reportUrl', 'storageKey', 'rawSnapshotId', 'contentHash', 'password', 'TOKEN'])('rejects private field %s anywhere in a legacy or event snapshot', key => {
     const data = { ...syntheticSnapshot(), nested: [{ [key]: 'PRIVATE_SENTINEL' }] };
@@ -72,5 +72,30 @@ describe('explicit event eligibility defence in depth', () => {
   it('does not add a class-prefix restriction to legacy omitted-eligibility snapshots', () => {
     const event = syntheticEvent({ entries: [{ ...syntheticEvent().entries[0], class: 'S1A' }] });
     expect(() => assertPublicSnapshot(syntheticSnapshot({ event, eventAwards: [event] }))).not.toThrow();
+  });
+});
+
+describe('optional recorded Event groups', () => {
+  it.each([{}, { group: '2A-G1' }, { group: '' }, { group: '  2A-G1  ' }])('accepts current and legacy groups without mutating active/published records %#', extra => {
+    const event = syntheticEvent({ entries: [{ ...syntheticEvent().entries[0], ...extra }] });
+    const data = syntheticSnapshot({ event, eventAwards: [event] });
+    const before = JSON.stringify(data);
+    expect(() => assertPublicSnapshot(data)).not.toThrow();
+    expect(JSON.stringify(data)).toBe(before);
+  });
+  it.each([null, undefined, 42, {}, [], true])('rejects malformed present groups in active/published entries %# without leaking values', group => {
+    const event = { ...syntheticEvent(), entries: [{ ...syntheticEvent().entries[0], group, eName: 'PRIVATE_SENTINEL' }] };
+    for (const data of [{ ...syntheticSnapshot(), event }, { ...syntheticSnapshot(), eventAwards: [event] }]) {
+      try { assertPublicSnapshot(data); throw new Error('Expected rejection'); }
+      catch (error) { expect(String(error)).toContain('Invalid event entry group.'); expect(String(error)).not.toContain('PRIVATE_SENTINEL'); }
+    }
+  });
+  it('still rejects unrelated/private fields even when a valid group is present', () => {
+    for (const extra of [{ classNo: 'PRIVATE_SENTINEL' }, { unexpected: 'PRIVATE_SENTINEL' }]) {
+      const event = { ...syntheticEvent(), entries: [{ ...syntheticEvent().entries[0], group: '2A-G1', ...extra }] };
+      expect(() => assertPublicEvent(event)).toThrow('Invalid event entry public fields.');
+    }
+    const event = { ...syntheticEvent(), entries: [{ ...syntheticEvent().entries[0], group: '2A-G1', userId: 'PRIVATE_SENTINEL' }] };
+    expect(() => assertPublicSnapshot({ ...syntheticSnapshot(), event })).toThrow('Forbidden private field');
   });
 });

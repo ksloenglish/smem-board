@@ -38,6 +38,8 @@ export type EventCriterion = "daysWithExerciseDone" | "firstAttempted" | "allAtt
 export type EventEntry = {
   rank: number;
   class: string;
+  /** Absent in older saved Event generations. */
+  group?: string;
   eName: string;
   cName: string;
   daysWithExerciseDone: number;

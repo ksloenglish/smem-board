@@ -37,9 +37,11 @@ export function assertPublicEvent(event, winnersOnly = false) {
   if (Object.hasOwn(event, 'detailsUrl')) requireContract(event.detailsUrl === null || safeEventDetailsUrl(event.detailsUrl) !== null, 'Invalid event details URL.');
   requireContract(Array.isArray(event.entries), 'Invalid event entries.');
   for (const entry of event.entries) {
-    exactKeys(entry, entryKeys, 'event entry');
+    const optionalEntryKeys = object(entry) && Object.hasOwn(entry, 'group') ? ['group'] : [];
+    exactKeys(entry, [...entryKeys, ...optionalEntryKeys], 'event entry');
     requireContract(count(entry.rank) && entry.rank > 0 && metrics.every(metric => count(entry[metric])), 'Invalid event entry numbers.');
     requireContract(['class', 'eName', 'cName'].every(key => typeof entry[key] === 'string'), 'Invalid event entry text.');
+    if (Object.hasOwn(entry, 'group')) requireContract(typeof entry.group === 'string', 'Invalid event entry group.');
     if (Object.hasOwn(event, 'eligibleForms')) {
       const form = /^([1-6])(?!\d)/.exec(entry.class);
       requireContract(form !== null && event.eligibleForms.includes(Number(form[1])), 'Invalid event entry eligibility.');

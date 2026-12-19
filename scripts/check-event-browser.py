@@ -22,6 +22,7 @@ BASE = 'http://127.0.0.1:4178/smem-board/'
 LABELS = ['Days with Exercise Done', 'First Attempted', 'All Attempted']
 PRIORITY_LABELS = ['Days with Exercise Done', 'First Attempted Words', 'All Attempted Words']
 DETAILS_ONLY = '--details-only' in sys.argv
+STANDINGS_ONLY = '--standings-only' in sys.argv
 ARCHIVE = 'main > details:has(> summary :text-is("Awards archive"))'
 
 def hkt(value):
@@ -541,8 +542,95 @@ def event_details_checks(page, context, load_fixture, runtime_root):
     (OUT / 'event-details-summary.txt').write_text('PASS synthetic-only Event More Details: 1366/768/390/320px 32px-high compact right-aligned link beside Eligibility in genuine wrapping flex layout, three preserved details in DOM order with equal measured text gaps and a top-aligned Eligibility/button row; 8px horizontal padding; all S1-S6 fit side-by-side at 320px, non-consecutive/long/unbroken text safe, 150%/200% root-text enlargement uses natural fallback as needed, 200%/400% desktop zoom-equivalent CSS viewport reflow, no Event overlap/clipping/card scrollbars and no page overflow at default text or zoom-equivalent widths; href/target/rel, Shift+Tab/focus-visible/Enter/new tab/no opener; omitted/null absent; 10 unsafe URL cases contract-rejected and EventView defence hides only link; no link on published Awards/monthly boards; unchanged ranking and table headings; print hidden on one portrait A4 with all three rows/dates/eligibility/timestamp retained. LIMITATION: at 320px/200% root text the existing school-name header span causes page overflow even with the Event card removed; explicitly reported, not fixed in this Event-only task, Event card stays contained. Browser zoom is tested by equivalent CSS viewport reflow, not an interactive browser zoom control. No private snapshot or existing bundles read, no live access, credentials, Git mutations or deployment.\n')
     print('PASS print: one portrait A4, More Details and URL absent, original three lines/date/eligibility/ranking/timestamp retained', flush=True)
 
+def event_standings_checks(page, load_fixture):
+    """Synthetic identity/paint/geometry regressions, without collecting live rows."""
+    import io
+    from PIL import Image
+    value = event(detailsUrl='https://example.invalid/details')
+    value['entries'][0]['group'] = '  2A-G1  '
+    value['entries'][1]['group'] = ''
+    value['entries'][4]['group'] = 'SyntheticUnbrokenGroup' * 6
+    geometry = []
+
+    def mobile_geometry():
+        rows = page.locator('.event-table tbody tr').evaluate_all('''rows=>rows.map(row=>{
+          const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+          const cells=[...row.querySelectorAll('td[data-label]')];
+          return {row:rect(row),cells:cells.map(cell=>({cell:rect(cell),label:rect(cell.querySelector('.event-metric-label')),value:rect(cell.querySelector('.event-metric-value'))}))};
+        })''')
+        for row in rows:
+            assert len(row['cells']) == 3
+            for field in ['y', 'height']:
+                values = [cell['cell'][field] for cell in row['cells']]
+                assert max(values)-min(values) <= .5, 'Unequal mobile metric card geometry'
+            for part in ['label','value']:
+                tops = [cell[part]['y'] for cell in row['cells']]
+                assert max(tops)-min(tops) <= .5, f'Mobile {part} tops are not aligned'
+            label_heights = [cell['label']['height'] for cell in row['cells']]
+            assert max(label_heights)-min(label_heights) <= .5, 'Unequal flexible mobile label areas'
+            for cell in row['cells']:
+                assert cell['label']['bottom'] <= cell['value']['y'] + .5, 'Metric label overlaps its value'
+                assert cell['value']['bottom'] <= cell['cell']['bottom'] + .5, 'Metric value clipped'
+                assert cell['cell']['x'] >= row['row']['x'] and cell['cell']['right'] <= row['row']['right'] + .5
+        assert page.locator('.event-table-frame').evaluate('e=>e.scrollWidth<=e.clientWidth'), 'Event card horizontal overflow'
+        return rows
+
+    def header_pixels():
+        frame = page.locator('.event-table-frame')
+        bounds = frame.bounding_box()
+        header = page.locator('.event-table thead').bounding_box()
+        image = Image.open(io.BytesIO(frame.screenshot())).convert('RGB')
+        y = round(header['y']-bounds['y']+header['height']/2)
+        return [image.getpixel((x,y)) for x in [1,2,3,4]]
+
+    for width in [1366,768,390,320]:
+        page.set_viewport_size({'width':width,'height':900})
+        load_fixture(menu_snapshot(event=value))
+        assert page.locator('.event-table tbody tr').count() == 10
+        assert page.locator('.event-winning-label').count() == 4
+        assert page.locator('.event-group').count() == 2, 'Missing or blank groups invented'
+        assert page.locator('.event-class').first.text_content() == '2A · Group: 2A-G1'
+        assert page.locator('.event-class').nth(1).inner_text() == '3A'
+        metric_labels(page)
+        overflow(page)
+        compact_menu(page,width,[1,2,3,4,5,6],enabled=True,event_active=True)
+        gaps = equal_detail_text_gaps(page)
+        assert abs(gaps[0]-gaps[1]) <= .25, 'Existing Event detail gaps regressed'
+        if width >= 640:
+            assert all(pixel == (188,74,24) for pixel in header_pixels()), 'Orange header has an unfilled left seam'
+            assert page.locator('.event-table tbody td').first.evaluate('e=>getComputedStyle(e).borderLeftWidth') == '0px'
+            assert not page.locator('.event-metric-label').first.is_visible(), 'Duplicate labels visible on desktop'
+            if width == 1366:
+                legacy = page.add_style_tag(content='.event-table thead {background:transparent!important}.event-table .event-winning td:first-child {border-left:3px solid #d97706!important;box-shadow:none!important}')
+                assert any(pixel != (188,74,24) for pixel in header_pixels()), 'Legacy header seam was not reproduced'
+                legacy.evaluate('e=>e.remove()')
+                assert all(pixel == (188,74,24) for pixel in header_pixels())
+                header = page.locator('.event-table thead').bounding_box()
+                frame = page.locator('.event-table-frame').bounding_box()
+                page.screenshot(path=str(OUT/'event-standings-header-1366.png'),clip={'x':frame['x'],'y':frame['y'],'width':frame['width'],'height':header['height']+2})
+        else:
+            rows = mobile_geometry()
+            geometry.append(dict(width=width,textScale=1,rows=rows))
+            page.evaluate('window.scrollTo({top:0,behavior:"instant"})')
+            page.screenshot(path=str(OUT/f'event-standings-mobile-{width}.png'),full_page=True)
+            page.locator('html').evaluate('e=>e.style.fontSize="24px"')
+            geometry.append(dict(width=width,textScale=1.5,rows=mobile_geometry()))
+            page.locator('html').evaluate('e=>e.style.fontSize=""')
+        print(f'PASS Event standings {width}px: groups/legacy, preserved ranks, header paint or aligned metrics, details/menu',flush=True)
+
+    page.set_viewport_size({'width':1366,'height':900})
+    winners = {**value,'entries':[row for row in value['entries'] if row['rank']<=value['winningPlaces']]}
+    load_fixture(snapshot(event=value,eventAwards=[winners]),'awards/')
+    assert page.locator('.event-group').count() == 1 and page.locator('.event-winning-label').count() == 4
+    assert page.get_by_role('link',name='More Details',exact=True).count() == 0
+    print_check(page,'event-standings-published',['Synthetic Winter Word Challenge','2A-G1'],rows=4,event_update=value['updatedAt'],check_update=True,published=True)
+    load_fixture(snapshot(event=value))
+    print_check(page,'event-standings-live',['Synthetic Winter Word Challenge','2A-G1'],rows=10,one_page=False,event_update=value['updatedAt'],check_update=True)
+    (OUT/'event-standings-geometry.json').write_text(json.dumps(geometry,indent=2)+'\n')
+    (OUT/'event-standings-summary.txt').write_text('PASS synthetic 1366/768/390/320px Event standings: original collapsed-border header seam reproduced and corrected; left-edge orange pixels verified; recorded/blank/omitted/long group display; unchanged ranks and tie highlights; full mobile labels in equal-height cards with aligned values at normal and 150% root text; Event card contained; existing details/menu preserved; published Event one portrait-A4 with groups, provisional ten-row print complete. No real student records, private snapshot, credentials or live calls.\n')
+
 OUT.mkdir(exist_ok=True)
-summary_path = OUT / ('event-details-summary.txt' if DETAILS_ONLY else 'summary.txt')
+summary_path = OUT / ('event-standings-summary.txt' if STANDINGS_ONLY else 'event-details-summary.txt' if DETAILS_ONLY else 'summary.txt')
 summary_path.write_text('Synthetic-only Chromium verification is running; no completed result yet.\n')
 workspace = tempfile.TemporaryDirectory(prefix='smem-event-browser-')
 runtime_root = pathlib.Path(workspace.name)
@@ -582,6 +670,15 @@ try:
             assert not failures, 'Browser runtime error'
             if path:
                 no_schedule(page)
+        if STANDINGS_ONLY:
+            def load_standings(value, path='event/'):
+                global fixture
+                fixture = value
+                load(path)
+            event_standings_checks(page, load_standings)
+            assert not failures, 'Browser runtime error'
+            browser.close()
+            raise SystemExit(0)
         if DETAILS_ONLY:
             def load_details(value, path='event/'):
                 global fixture
