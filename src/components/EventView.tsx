@@ -8,7 +8,7 @@ import { EventRankingTable, EventSummary } from './EventResults';
 
 const copy = {
   upcoming: { label: 'Coming soon', kicker: null, title: null, text: null },
-  live: { label: 'Live event', kicker: 'Every practice day counts', title: 'Bring your best. Rise together.', text: 'The challenge is on. Build your streak, grow your vocabulary and aim for a winning position.' },
+  live: { label: 'Live event', kicker: 'Every practice day counts', title: null, text: null },
   closed: { label: 'Event closed', kicker: 'The challenge has finished', title: 'Great effort. The next chapter is Awards.', text: 'The event period is over. Thank you for taking part.' },
 };
 

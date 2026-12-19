@@ -57,19 +57,36 @@ describe('public event contract and ranking presentation', () => {
     expect(html).not.toContain('event-kicker'); expect(html).not.toContain('event-intro');
     expect(html).toContain(event.title); expect(html).toContain(event.prize); expect(html).toContain(`(${event.winningPlaces} Winners)`);
   });
-  it('removes the refresh schedule and its footer in every hero state, without changing other state copy', () => {
-    for (const [nowMs, label, title, intro] of [
-      [event.startMs - 1, 'Coming soon', null, null],
-      [event.startMs, 'Live event', 'Bring your best. Rise together.', 'The challenge is on. Build your streak, grow your vocabulary and aim for a winning position.'],
-      [event.endMs + 1, 'Event closed', 'Great effort. The next chapter is Awards.', 'The event period is over. Thank you for taking part.'],
+  it('removes only the live subheading and paragraph, keeping the title, status and kicker with no empty nodes', () => {
+    const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={event.startMs} />);
+    const hero = html.slice(html.indexOf('<section class="event-hero'), html.indexOf('</section>') + 10);
+    expect(hero).toContain(`<h2 id="event-title" class="font-display">${event.title}</h2>`);
+    expect(hero).toContain('Live event'); expect(hero).toContain('School-wide');
+    expect(hero).toContain('<p class="event-kicker">Every practice day counts</p>');
+    expect(hero).not.toContain('<h3'); expect(hero).not.toContain('event-intro');
+    for (const removed of ['Bring your best. Rise together.', 'The challenge is on. Build your streak, grow your vocabulary and aim for a winning position.']) expect(html).not.toContain(removed);
+    expect(html).toContain('Competition period:'); expect(html).toContain('Provisional winner');
+  });
+  it('removes the refresh schedule and its footer in every hero state, without changing upcoming or closed copy', () => {
+    for (const [nowMs, label, kicker, title, intro] of [
+      [event.startMs - 1, 'Coming soon', null, null, null],
+      [event.startMs, 'Live event', 'Every practice day counts', null, null],
+      [event.endMs + 1, 'Event closed', 'The challenge has finished', 'Great effort. The next chapter is Awards.', 'The event period is over. Thank you for taking part.'],
     ] as const) {
       const html = renderToStaticMarkup(<EventView event={event} onAwards={() => {}} nowMs={nowMs} />);
+      const hero = html.slice(html.indexOf('<section class="event-hero'), html.indexOf('</section>') + 10);
       const text = html.replace(/<[^>]+>/g, '');
-      expect(text).toContain(label); expect(html).toContain(event.title);
+      expect(hero).toContain(label); expect(hero).toContain(`<h2 id="event-title" class="font-display">${event.title}</h2>`);
+      if (kicker) expect(hero).toContain(`<p class="event-kicker">${kicker}</p>`);
+      else expect(hero).not.toContain('event-kicker');
       expect(text).not.toMatch(/08:00\s*(?:&amp;|&|and|or)\s*20:00|refresh|schedule|twice daily/i);
       expect(html).not.toContain('event-hero-foot'); expect(html).not.toContain('event-refresh');
-      if (title && intro) { expect(text).toContain(title); expect(text).toContain(intro); }
-      else { expect(html).not.toContain('<h3>'); expect(html).not.toContain('event-intro'); }
+      if (title && intro) { expect(hero).toContain(`<h3>${title}</h3>`); expect(hero).toContain(`<p class="event-intro">${intro}</p>`); }
+      else { expect(hero).not.toContain('<h3'); expect(hero).not.toContain('event-intro'); }
+      if (nowMs < event.startMs) {
+        expect(html).toContain('The starting line is almost here');
+        expect(html).toContain('No event rankings are shown before the competition starts.');
+      }
     }
   });
   it('puts Event before monthly selectors with one conditional separator; legacy data has neither', () => {

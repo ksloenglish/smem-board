@@ -65,11 +65,14 @@
 .event-winning-label { display: inline-flex; align-items: center; gap: .25rem; border-radius: 100px; background: #fef3c7; color: #78350f; padding: .2rem .5rem; font-size: .65rem; line-height: 1.2; font-weight: 700; }
 .event-winning-label svg { height: .75rem; width: .75rem; flex-shrink: 0; }
 @media screen and (min-width: 1024px) {
-  /* Content-sized metrics leave the remaining width for names, group and badge. */
-  .event-table { table-layout: auto; }
-  .event-table th:first-child, .event-table td:first-child { width: 1%; white-space: nowrap; }
-  .event-table th:nth-child(2) { width: auto; }
-  .event-table th:nth-child(n+3), .event-table td:nth-child(n+3) { width: 1%; white-space: nowrap; }
+  /* Fit Student to its identity; share all remaining room across the metrics. */
+  .event-table { table-layout: fixed; }
+  .event-table th:first-child { width: var(--event-rank-width, 5%); }
+  .event-table th:nth-child(2) { width: var(--event-student-width, 44%); }
+  .event-table th:nth-child(3) { width: var(--event-days-width, 21%); }
+  .event-table th:nth-child(4) { width: var(--event-first-width, 15%); }
+  .event-table th:nth-child(5) { width: var(--event-all-width, 15%); }
+  .event-table th:first-child, .event-table td:first-child, .event-table th:nth-child(n+3), .event-table td:nth-child(n+3) { white-space: nowrap; }
   .event-student { flex-wrap: nowrap; }
   .event-student > strong, .event-student > [lang] { min-width: 0; }
   .event-winning-label { flex-shrink: 0; white-space: nowrap; }

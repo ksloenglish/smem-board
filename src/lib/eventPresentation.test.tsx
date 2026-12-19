@@ -95,13 +95,17 @@ describe('Event metric and header presentation', () => {
     expect(css).not.toContain('content: attr(data-label)');
     expect(css).not.toMatch(/\.event-metric-label\s*\{(?:[^}]*;)?\s*height\s*:/);
   });
-  it('content-sizes rank and metrics only on desktop, preserving tablet, mobile and print layouts', () => {
+  it('uses fixed measured balanced columns only on desktop, preserving tablet, mobile and print layouts', () => {
     const desktop = css.match(/@media screen and \(min-width: 1024px\)\s*\{([\s\S]*?)\n\}/)?.[1];
     expect(desktop).toBeDefined();
-    expect(desktop).toMatch(/\.event-table\s*\{\s*table-layout: auto;/);
-    expect(desktop).toMatch(/\.event-table th:first-child, \.event-table td:first-child\s*\{\s*width: 1%;\s*white-space: nowrap;/);
-    expect(desktop).toMatch(/\.event-table th:nth-child\(2\)\s*\{\s*width: auto;/);
-    expect(desktop).toMatch(/\.event-table th:nth-child\(n\+3\), \.event-table td:nth-child\(n\+3\)\s*\{\s*width: 1%;\s*white-space: nowrap;/);
+    expect(desktop).toMatch(/\.event-table\s*\{\s*table-layout: fixed;/);
+    for (const [selector, property, fallback] of [
+      ['first-child', 'rank', 5], ['nth-child(2)', 'student', 44],
+      ['nth-child(3)', 'days', 21], ['nth-child(4)', 'first', 15], ['nth-child(5)', 'all', 15],
+    ] as const) expect(desktop).toContain(`.event-table th:${selector} { width: var(--event-${property}-width, ${fallback}%); }`);
+    expect(desktop).toMatch(/\.event-table th:first-child, \.event-table td:first-child, \.event-table th:nth-child\(n\+3\), \.event-table td:nth-child\(n\+3\)\s*\{\s*white-space: nowrap;/);
+    expect(desktop).not.toContain('table-layout: auto');
+    expect(desktop).not.toContain('width: 1%');
     expect(desktop).toMatch(/\.event-student\s*\{\s*flex-wrap: nowrap;/);
     expect(desktop).toMatch(/\.event-student > strong, \.event-student > \[lang\]\s*\{\s*min-width: 0;/);
     expect(desktop).toMatch(/\.event-winning-label\s*\{\s*flex-shrink: 0;\s*white-space: nowrap;/);
@@ -110,6 +114,7 @@ describe('Event metric and header presentation', () => {
     expect(css).toContain('@media screen and (max-width: 639px)');
     expect(css).toContain('.event-award-view .event-table { table-layout: fixed !important; }');
     const print = css.slice(css.indexOf('@media print'));
+    expect(print).not.toContain('--event-');
     expect(print).not.toContain('flex-wrap: nowrap');
     expect(print).not.toContain('white-space: nowrap');
   });
