@@ -17,6 +17,8 @@
 .event-hero h3 { margin-top: 1rem; color: #fde68a; font-size: 1.125rem; line-height: 1.35; font-weight: 700; }
 .event-intro { margin-top: .5rem; max-width: 36rem; font-size: .9rem; line-height: 1.65; color: #fffd; }
 .event-orbit { position: absolute; right: -2rem; top: 1.5rem; width: 15rem; height: 15rem; border: 1px solid #fcd34d45; border-radius: 50%; display: grid; place-items: center; transform: rotate(-12deg); background: radial-gradient(circle, #fcd34d14, transparent 68%); }
+/* Follow the compact live banner's centre, not the old taller copy block. */
+.event-hero-live .event-orbit { top: 50%; transform: translateY(-50%) rotate(-12deg); }
 .event-orbit::before, .event-orbit::after { content: ''; position: absolute; inset: 1.3rem; border-radius: 50%; border: 1px dashed #fcd34d40; }
 .event-orbit::after { inset: 2.7rem; border-style: solid; }
 .event-orbit > svg { width: 5rem; height: 5rem; color: #fcd34d; stroke-width: 1.2; filter: drop-shadow(0 4px 12px #fbbf2460); }

@@ -7,6 +7,53 @@ import { eventEntry, syntheticEvent } from './event-fixtures';
 const css = readFileSync(new URL('../event.css', import.meta.url), 'utf8');
 const render = (entries: ReturnType<typeof eventEntry>[], published = false) => renderToStaticMarkup(<EventRankingTable event={syntheticEvent()} entries={entries} published={published} />);
 
+describe('Event banner decorative trophy positioning', () => {
+  const baseOrbit = css.match(/^\.event-orbit \{([^}]*)\}/m)?.[1];
+  const liveOrbit = css.match(/^\.event-hero-live \.event-orbit \{([^}]*)\}/m)?.[1];
+  const mobile = css.slice(css.indexOf('@media screen and (max-width: 639px)'), css.indexOf('@media print'));
+
+  it('centres only the live orbit using a translate before its retained rotation', () => {
+    expect(liveOrbit?.trim()).toBe('top: 50%; transform: translateY(-50%) rotate(-12deg);');
+    expect(css.indexOf('.event-hero-live .event-orbit {')).toBeGreaterThan(css.indexOf('\n.event-orbit {'));
+    expect(baseOrbit).toContain('position: absolute;');
+    expect(baseOrbit).toContain('right: -2rem; top: 1.5rem; width: 15rem; height: 15rem;');
+    expect(baseOrbit).toContain('transform: rotate(-12deg);');
+    expect(baseOrbit).toContain('background: radial-gradient(circle, #fcd34d14, transparent 68%);');
+    expect(css).toContain('.event-orbit > svg { width: 5rem; height: 5rem;');
+  });
+
+  it('uses two-class live specificity over the later one-class mobile top offset, retaining mobile size/right/opacity', () => {
+    expect(css.match(/^\.event-hero-live \.event-orbit \{/gm)).toHaveLength(1);
+    expect(mobile).toContain('.event-orbit { right: -4rem; top: -.4rem; width: 10rem; height: 10rem; opacity: .26; z-index: -1; }');
+    expect(mobile).toContain('.event-orbit > svg { width: 3rem; height: 3rem; }');
+    expect(mobile).not.toMatch(/\.event-hero-live[^}]*\{/);
+    expect(mobile).not.toMatch(/\.event-orbit\s*\{[^}]*!important/);
+    expect(liveOrbit).not.toContain('!important');
+  });
+
+  it('preserves the already centred compact upcoming orbit at both breakpoints', () => {
+    expect(css).toContain('.event-hero-upcoming .event-orbit { top: 50%; right: -1rem; width: 9rem; height: 9rem; transform: translateY(-50%) rotate(-12deg); }');
+    expect(css).toContain('.event-hero-upcoming .event-orbit > svg { width: 3rem; height: 3rem; }');
+    expect(mobile).toContain('.event-hero-upcoming .event-orbit { right: -3rem; width: 8rem; height: 8rem; }');
+    expect(css).toContain('.event-hero-upcoming { padding: 1.2rem 1.5rem; border-radius: 1.1rem;');
+    expect(mobile).toContain('.event-hero-upcoming { padding: 1rem; }');
+  });
+
+  it('leaves closed decorations on the original base offsets without changing banner height', () => {
+    expect(css).not.toMatch(/\.event-hero-closed\s+\.event-orbit\s*\{/);
+    expect(css).toContain('.event-hero-closed { background: radial-gradient(ellipse at 100% 0%, #815739, transparent 65%), linear-gradient(120deg, #38281f, #6a4228); }');
+    expect(baseOrbit).toContain('top: 1.5rem;');
+    expect(mobile).toContain('top: -.4rem;');
+    expect(liveOrbit).not.toMatch(/(?:height|width|padding|margin|right|opacity)\s*:/);
+  });
+
+  it('continues hiding all decorative orbits and the banner background pattern in print', () => {
+    const print = css.slice(css.indexOf('@media print'));
+    expect(print).toContain('.event-hero::before, .event-orbit { display: none; }');
+    expect(print).not.toMatch(/\.event-(?:hero-live|hero-upcoming|orbit)(?:[^}]*)display:\s*(?!none)[a-z]/);
+  });
+});
+
 const normalRemark = 'Leading 10 students, or all available if fewer. Highlighted positions are provisional.';
 function expectValidDescriptions(html: string, expected: string) {
   expect(html).toContain(`aria-describedby="${expected}"`);

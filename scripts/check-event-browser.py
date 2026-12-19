@@ -26,6 +26,8 @@ EXTRA_TIES_CAPTION = 'All provisional winning ties are shown (more than 10 stude
 PUBLISHED_CAPTION = 'Official published winners — full names and all winning ties.'
 DETAILS_ONLY = '--details-only' in sys.argv
 STANDINGS_ONLY = '--standings-only' in sys.argv
+BANNER_ONLY = '--banner-only' in sys.argv
+assert sum([DETAILS_ONLY, STANDINGS_ONLY, BANNER_ONLY]) <= 1, 'Choose only one focused verification mode'
 ARCHIVE = 'main > details:has(> summary :text-is("Awards archive"))'
 
 def hkt(value):
@@ -42,14 +44,101 @@ def no_schedule(page):
     assert not re.search(r'08:00\s*(?:&|and|or)\s*20:00|refresh|schedule|twice daily', text, re.I), 'Removed event refresh schedule reappeared'
     assert page.locator('.event-hero-foot, .event-refresh').count() == 0, 'Empty hero footer remains'
 
-def event_banner(page, title, state='live'):
+def banner_geometry(page, state, compare_offset=False):
+    """Measure real transformed centres; mobile horizontal orbit cropping is intentional."""
+    assert state in ['live', 'upcoming'], 'Closed keeps its original decorative positioning'
+    measured = page.locator('.event-hero').evaluate('''(hero, compare)=>{
+      const orbit=hero.querySelector('.event-orbit'),svg=orbit.querySelector('svg');
+      const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom,centerY:r.y+r.height/2};};
+      const styles=()=>{const c=getComputedStyle(orbit),s=getComputedStyle(svg);return {
+        position:c.position,width:parseFloat(c.width),height:parseFloat(c.height),right:parseFloat(c.right),
+        opacity:c.opacity,zIndex:c.zIndex,background:c.backgroundImage,border:c.border,
+        svgWidth:parseFloat(s.width),svgHeight:parseFloat(s.height)};};
+      const initial={hero:rect(hero),orbit:rect(orbit),svg:rect(svg),styles:styles()};
+      const title=hero.querySelector('#event-title');
+      const range=document.createRange();range.selectNodeContents(title);
+      const titleLines=[...range.getClientRects()].filter(r=>r.width&&r.height).map(r=>({x:r.x,y:r.y,right:r.right,bottom:r.bottom}));
+      const fragments=[];
+      const walker=document.createTreeWalker(hero.querySelector('.event-hero-copy'),NodeFilter.SHOW_TEXT);
+      while(walker.nextNode()){
+        if(!walker.currentNode.textContent.trim())continue;
+        range.selectNodeContents(walker.currentNode);
+        for(const r of range.getClientRects())if(r.width&&r.height)fragments.push({x:r.x,y:r.y,right:r.right,bottom:r.bottom});
+      }
+      let oldOffset=null,restored=null;
+      if(compare){
+        const original=orbit.getAttribute('style');
+        try{
+          // Local DOM control only: reconstruct the legacy base top/rotation without changing source.
+          orbit.style.setProperty('top',innerWidth<640?'-.4rem':'1.5rem','important');
+          orbit.style.setProperty('transform','rotate(-12deg)','important');
+          oldOffset={hero:rect(hero),orbit:rect(orbit),svg:rect(svg),styles:styles()};
+        }finally{
+          if(original===null)orbit.removeAttribute('style');else orbit.setAttribute('style',original);
+          restored={hero:rect(hero),orbit:rect(orbit),svg:rect(svg),styles:styles()};
+        }
+      }
+      const c=getComputedStyle(hero),copy=hero.querySelector('.event-hero-copy');
+      return {...initial,oldOffset,restored,titleLines,fragments,overflow:c.overflow,
+        copy:rect(copy),copyOverflow:getComputedStyle(copy).overflow,
+        copyDimensions:{scrollWidth:copy.scrollWidth,clientWidth:copy.clientWidth,scrollHeight:copy.scrollHeight,clientHeight:copy.clientHeight},
+        rootSize:parseFloat(getComputedStyle(document.documentElement).fontSize)};
+    }''', compare_offset)
+    hero = measured['hero']
+    for decoration in ['orbit', 'svg']:
+        delta = measured[decoration]['centerY'] - hero['centerY']
+        assert abs(delta) <= .5, f'{state}/{page.viewport_size["width"]}px {decoration} centre offset {delta:.3f}px'
+    trophy = measured['svg']
+    assert trophy['y'] >= hero['y'] - .5 and trophy['bottom'] <= hero['bottom'] + .5, 'Trophy SVG is vertically clipped'
+    assert measured['overflow'] == 'hidden' and measured['copyOverflow'] == 'visible', 'Banner lost decorative clipping or copy gained clipping/scrollbars'
+    # Font ink may extend beyond its line box, but must stay inside the actual padded banner.
+    copy_box, extent = measured['copy'], measured['copyDimensions']
+    assert copy_box['x'] >= hero['x'] - .5 and copy_box['y'] >= hero['y'] - .5 and copy_box['x'] + extent['scrollWidth'] <= hero['right'] + .5 and copy_box['y'] + extent['scrollHeight'] <= hero['bottom'] + .5, f'Banner copy scroll extent overflows: {state}/{page.viewport_size["width"]}px {extent}'
+    for fragment in measured['fragments']:
+        assert fragment['x'] >= hero['x'] - .5 and fragment['right'] <= hero['right'] + .5 and fragment['y'] >= hero['y'] - .5 and fragment['bottom'] <= hero['bottom'] + .5, 'Banner title/status/kicker text is clipped or overflowing'
+    width, rem = page.viewport_size['width'], measured['rootSize']
+    mobile = width < 640
+    size = (8 if mobile else 9) if state == 'upcoming' else (10 if mobile else 15)
+    right = (-3 if mobile else -1) if state == 'upcoming' else (-4 if mobile else -2)
+    svg_size = 3 if mobile or state == 'upcoming' else 5
+    styles = measured['styles']
+    assert styles['position'] == 'absolute', 'Decoration must not participate in banner height'
+    for field, expected in [('width', size * rem), ('height', size * rem), ('right', right * rem), ('svgWidth', svg_size * rem), ('svgHeight', svg_size * rem)]:
+        assert abs(styles[field] - expected) <= .05, f'{state} retained {field} changed: {styles[field]} vs {expected}'
+    assert styles['opacity'] == ('0.26' if mobile else '1') and styles['zIndex'] == ('-1' if mobile else 'auto'), 'Decorative opacity/layer changed'
+    assert 'radial-gradient' in styles['background'], 'Orbit background removed'
+    if compare_offset:
+        for control in ['oldOffset', 'restored']:
+            assert measured[control]['styles'] == styles, 'Centre adjustment changed size/right/opacity/background/border styles'
+            for field in ['x', 'y', 'width', 'height']:
+                assert abs(measured[control]['hero'][field] - hero[field]) <= .05, 'Absolute centring changed banner geometry/height'
+        for decoration in ['orbit', 'svg']:
+            assert abs(measured['restored'][decoration]['centerY'] - hero['centerY']) <= .5, 'Temporary old-offset control leaked'
+    overflow(page)
+    return measured
+
+def banner_print_hidden(page):
+    page.emulate_media(media='print')
+    try:
+        orbit = page.locator('.event-hero .event-orbit')
+        assert orbit.evaluate('e=>getComputedStyle(e).display') == 'none' and not orbit.is_visible(), 'Decorative orbit printed'
+        assert not orbit.locator('svg').is_visible(), 'Decorative trophy printed'
+        assert page.locator('.event-hero').evaluate('e=>getComputedStyle(e,"::before").display') == 'none', 'Decorative banner pattern printed'
+    finally:
+        page.emulate_media(media='screen')
+
+def event_banner(page, title, state='live', compare_offset=False):
     hero = page.locator('.event-hero')
     assert page.locator('.event-view').get_attribute('data-event-state') == state
     assert hero.locator('#event-title').inner_text() == title, 'Actual Event title changed'
     assert hero.locator('.event-status-dot, .event-schoolwide').count() == 2, 'Status or eligibility removed'
     label = {'live': 'Live event', 'upcoming': 'Coming soon', 'closed': 'Event closed'}[state]
-    assert label in hero.locator('.event-status').text_content(), 'Event status changed'
+    assert hero.locator('.event-status').evaluate('e=>[...e.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join("").trim()') == label, 'Event status changed'
     assert hero.get_attribute('aria-labelledby') == 'event-title'
+    orbit = hero.locator('.event-orbit')
+    assert orbit.count() == 1 and orbit.get_attribute('aria-hidden') == 'true', 'Orbit must remain decorative'
+    assert orbit.locator('svg.lucide-trophy').count() == 1, 'Decorative trophy missing or duplicated'
+    assert orbit.locator('svg').evaluate('e=>!!e.closest("[aria-hidden=true]")&&!e.hasAttribute("tabindex")&&!e.querySelector("title,desc")'), 'Trophy became focusable or announced'
     if state == 'closed':
         assert hero.locator('.event-kicker').text_content() == 'The challenge has finished'
         assert hero.locator('h3').inner_text() == 'Great effort. The next chapter is Awards.'
@@ -62,9 +151,12 @@ def event_banner(page, title, state='live'):
             assert hero.locator('.event-kicker').count() == 0, 'Upcoming copy changed'
             assert page.get_by_text('The starting line is almost here', exact=True).count() == 1
             assert page.get_by_text('No event rankings are shown before the competition starts.', exact=True).count() == 1
+            assert page.locator('.event-results, .event-table, .event-winning-label').count() == 0, 'Upcoming rankings leaked'
     for removed in ['Bring your best. Rise together.', 'The challenge is on. Build your streak, grow your vocabulary and aim for a winning position.']:
         assert removed not in page.locator('main').inner_text(), 'Removed live promotional copy reappeared'
     no_schedule(page)
+    if state in ['live', 'upcoming']:
+        return banner_geometry(page, state, compare_offset=compare_offset)
 
 def ranking_timestamp(page, value, published=False):
     results = page.locator('.event-results')
@@ -582,6 +674,53 @@ def event_details_checks(page, context, load_fixture, runtime_root):
     (OUT / 'event-details-summary.txt').write_text('PASS synthetic-only Event More Details: 1366/768/390/320px 32px-high compact right-aligned link beside Eligibility in genuine wrapping flex layout, three preserved details in DOM order with equal measured text gaps and a top-aligned Eligibility/button row; 8px horizontal padding; all S1-S6 fit side-by-side at 320px, non-consecutive/long/unbroken text safe, 150%/200% root-text enlargement uses natural fallback as needed, 200%/400% desktop zoom-equivalent CSS viewport reflow, no Event overlap/clipping/card scrollbars and no page overflow at default text or zoom-equivalent widths; href/target/rel, Shift+Tab/focus-visible/Enter/new tab/no opener; omitted/null absent; 10 unsafe URL cases contract-rejected and EventView defence hides only link; no link on published Awards/monthly boards; unchanged ranking and table headings; print hidden on one portrait A4 with all three rows/dates/eligibility/timestamp retained. LIMITATION: at 320px/200% root text the existing school-name header span causes page overflow even with the Event card removed; explicitly reported, not fixed in this Event-only task, Event card stays contained. Browser zoom is tested by equivalent CSS viewport reflow, not an interactive browser zoom control. No private snapshot or existing bundles read, no live access, credentials, Git mutations or deployment.\n')
     print('PASS print: one portrait A4, More Details and URL absent, original three lines/date/eligibility/ranking/timestamp retained', flush=True)
 
+def event_banner_checks(page, load_fixture):
+    """Focused synthetic live/upcoming matrix, including same-node resize and enlarged text."""
+    geometry = []
+    titles = [('short', 'Christmas Word Challenge'), ('wrapped-long', 'Synthetic Christmas Word Challenge — practise vocabulary together, build a daily learning habit and celebrate every student’s progress throughout the winter competition')]
+    widths = [1366, 1280, 1024, 768, 390, 320, 768, 1024, 1366]
+    captures = []
+    for state in ['live', 'upcoming']:
+        for kind, title in titles:
+            page.set_viewport_size({'width': 1366, 'height': 900})
+            value = event(title=title, entries=[], **({'startMs': hkt('2026-12-24T00:00:00')} if state == 'upcoming' else {}))
+            load_fixture(snapshot(event=value))
+            hero_handle = page.locator('.event-hero').element_handle()
+            for index, width in enumerate(widths):
+                page.set_viewport_size({'width': width, 'height': 900})
+                page.evaluate('async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}')
+                assert hero_handle.evaluate('e=>e.isConnected&&e===document.querySelector(".event-hero")'), 'Responsive check remounted the banner'
+                measured = event_banner(page, title, state, compare_offset=True)
+                assert page.locator('.event-schoolwide').text_content() == 'School-wide'
+                if kind == 'wrapped-long':
+                    assert len({round(line['y'], 1) for line in measured['titleLines']}) > 1, 'Long title fixture did not genuinely wrap'
+                elif state == 'upcoming':
+                    compact_upcoming_banner(page, width)
+                banner_print_hidden(page)
+                geometry.append(dict(state=state, titleKind=kind, width=width, textScale=1, resizeIndex=index, **measured))
+                if kind == 'short' and width in [1366, 320] and index in [0, 5]:
+                    name = f'event-banner-{state}-{width}.png'
+                    page.locator('.event-hero').screenshot(path=str(OUT / name))
+                    captures.append(name)
+                if width in [390, 320]:
+                    page.locator('html').evaluate('e=>e.style.fontSize="24px"')
+                    try:
+                        enlarged = event_banner(page, title, state, compare_offset=True)
+                        assert hero_handle.evaluate('e=>e===document.querySelector(".event-hero")'), 'Text enlargement remounted the banner'
+                        banner_print_hidden(page)
+                        geometry.append(dict(state=state, titleKind=kind, width=width, textScale=1.5, resizeIndex=index, **enlarged))
+                    finally:
+                        page.locator('html').evaluate('e=>e.style.fontSize=""')
+                    event_banner(page, title, state)
+            print(f'PASS {state}/{kind}: same mounted banner 1366/1280/1024/768/390/320 -> 768/1024/1366; normal and mobile 150% text, actual orbit/SVG centres <=0.5px, trophy vertically contained, no text/page overflow, unchanged height/size/right/opacity versus local old-offset control; decorative ARIA and print hiding', flush=True)
+    assert len(geometry) == 44 and len(captures) == 4, 'Focused banner matrix/captures incomplete'
+    (OUT / 'event-banner-geometry.json').write_text(json.dumps(geometry, indent=2) + '\n')
+    max_orbit = max(abs(row['orbit']['centerY'] - row['hero']['centerY']) for row in geometry)
+    max_svg = max(abs(row['svg']['centerY'] - row['hero']['centerY']) for row in geometry)
+    summary = f'PASS 44 synthetic banner geometry/print cases: live/upcoming, short/wrapped-long titles, six widths 1366/1280/1024/768/390/320 plus same-page reverse resize (36 normal), selected mobile 150% root text (8). Maximum absolute centre offsets: orbit {max_orbit:.4f}px, trophy SVG {max_svg:.4f}px. SVG vertically contained; all title/status/kicker text and page contained; decorative horizontal orbit cropping intentionally retained. Exact title/status, live kicker, removed live subheading/paragraph nodes/copy absent; upcoming compact centring/no rankings and original announcement retained. Local temporary legacy top/rotation control proves unchanged banner height and size/right/opacity/background/border, is removed before further checks. aria-hidden decorative trophy/orbit and print-hidden trophy/orbit/background pattern in all 44 cases. Four synthetic banner-only captures: ' + ', '.join(captures) + '. Closed CSS/design untouched and not subjected to live/upcoming centre assertions. Source-only allowlist/temp workspace/server lifecycle reused; no private snapshot, credentials, settings/data writes, Git, external calls or deployment.\n'
+    (OUT / 'event-banner-summary.txt').write_text(summary)
+    print(summary.strip(), flush=True)
+
 def event_standings_checks(page, load_fixture):
     """Synthetic identity/paint/geometry regressions, without collecting live rows."""
     import io
@@ -910,7 +1049,7 @@ def event_standings_checks(page, load_fixture):
     print('PASS published caption/update and one-page portrait A4; provisional portrait A4 includes all ten synthetic rows and update',flush=True)
 
 OUT.mkdir(exist_ok=True)
-summary_path = OUT / ('event-standings-summary.txt' if STANDINGS_ONLY else 'event-details-summary.txt' if DETAILS_ONLY else 'summary.txt')
+summary_path = OUT / ('event-banner-summary.txt' if BANNER_ONLY else 'event-standings-summary.txt' if STANDINGS_ONLY else 'event-details-summary.txt' if DETAILS_ONLY else 'summary.txt')
 summary_path.write_text('Synthetic-only Chromium verification is running; no completed result yet.\n')
 workspace = tempfile.TemporaryDirectory(prefix='smem-event-browser-', dir=OUT)
 runtime_root = pathlib.Path(workspace.name)
@@ -950,6 +1089,15 @@ try:
             assert not failures, 'Browser runtime error'
             if path:
                 no_schedule(page)
+        if BANNER_ONLY:
+            def load_banner(value, path='event/'):
+                global fixture
+                fixture = value
+                load(path)
+            event_banner_checks(page, load_banner)
+            assert not failures, 'Browser runtime error'
+            browser.close()
+            raise SystemExit(0)
         if STANDINGS_ONLY:
             def load_standings(value, path='event/'):
                 global fixture
