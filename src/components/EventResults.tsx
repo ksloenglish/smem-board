@@ -23,11 +23,13 @@ export function EventSummary({ event, showDetailsLink = false }: { event: Public
 export function EventRankingTable({ event, entries, published = false }: { event: PublicEvent; entries: EventEntry[]; published?: boolean }) {
   const captionId = published ? 'event-award-caption' : 'event-ranking-caption';
   const updatedId = 'event-ranking-updated';
+  const caption = published ? 'Official published winners — full names and all winning ties.' : entries.length > 10 ? 'All provisional winning ties are shown (more than 10 students).' : null;
+  const describedBy = [caption ? captionId : null, !published ? updatedId : null].filter(Boolean).join(' ');
   return <div className="event-results mt-5">
-    <p id={captionId} className="mb-2 text-sm text-muted-foreground">{published ? 'Official published winners — full names and all winning ties.' : entries.length > 10 ? 'All provisional winning ties are shown (more than 10 students).' : 'Leading 10 students, or all available if fewer. Highlighted positions are provisional.'}</p>
+    {caption && <p id={captionId} className="mb-2 text-sm text-muted-foreground">{caption}</p>}
     {!published && <p id={updatedId} className="mb-2 text-xs text-muted-foreground">Last updated: {event.updatedAt === null ? 'Not updated yet' : <time dateTime={new Date(event.updatedAt).toISOString()}>{formatHkt(event.updatedAt)} HKT</time>}</p>}
     {!entries.length ? <div className="rounded-2xl border border-dashed border-brand/50 bg-card p-8 text-center"><Trophy aria-hidden="true" className="mx-auto mb-2 h-8 w-8 text-brand-strong" /><p className="font-semibold">{published ? 'No eligible winners for this event.' : 'Your next practice could put you on the board.'}</p><p className="mt-1 text-sm text-muted-foreground">{published ? 'The published result contains no winning entries.' : 'Rankings will appear after eligible activity is recorded and the next update is ready.'}</p></div> : <div className="event-table-frame overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <table className="event-table w-full border-collapse text-sm" aria-describedby={published ? captionId : `${captionId} ${updatedId}`}>
+      <table className="event-table w-full border-collapse text-sm" aria-describedby={describedBy}>
         <thead><tr><th scope="col">Rank</th><th scope="col">Student</th><th scope="col">Days with Exercise Done</th><th scope="col">First Attempted</th><th scope="col">All Attempted</th></tr></thead>
         <tbody>{entries.map((entry, index) => {
           const winning = entry.rank <= event.winningPlaces;

@@ -7,6 +7,41 @@ import { eventEntry, syntheticEvent } from './event-fixtures';
 const css = readFileSync(new URL('../event.css', import.meta.url), 'utf8');
 const render = (entries: ReturnType<typeof eventEntry>[], published = false) => renderToStaticMarkup(<EventRankingTable event={syntheticEvent()} entries={entries} published={published} />);
 
+const normalRemark = 'Leading 10 students, or all available if fewer. Highlighted positions are provisional.';
+function expectValidDescriptions(html: string, expected: string) {
+  expect(html).toContain(`aria-describedby="${expected}"`);
+  for (const id of expected.split(' ')) expect(html.match(new RegExp(`id="${id}"`, 'g'))).toHaveLength(1);
+}
+
+describe('Event conditional ranking captions', () => {
+  it.each([0, 1, 5, 10])('omits the normal provisional remark and caption for %i entries but preserves the update', count => {
+    const html = render(Array.from({ length: count }, (_, index) => eventEntry(index + 1)));
+    expect(html).not.toContain(normalRemark);
+    expect(html).not.toContain('event-ranking-caption');
+    expect(html).toContain('id="event-ranking-updated"');
+    expect(html).toContain('Last updated: <time dateTime="2026-12-23T12:00:00.000Z">23 Dec 2026, 20:00 HKT</time>');
+    if (count) expectValidDescriptions(html, 'event-ranking-updated');
+    else expect(html).not.toContain('aria-describedby');
+  });
+  it('preserves the extra-winning-ties notice and both existing description references', () => {
+    const rows = [...Array.from({ length: 9 }, (_, index) => eventEntry(index + 1)), ...Array.from({ length: 4 }, (_, index) => eventEntry(10, index + 10))];
+    const html = render(rows);
+    expect(html).toContain('<p id="event-ranking-caption" class="mb-2 text-sm text-muted-foreground">All provisional winning ties are shown (more than 10 students).</p>');
+    expect(html).not.toContain(normalRemark);
+    expectValidDescriptions(html, 'event-ranking-caption event-ranking-updated');
+  });
+  it.each([0, 2, 13])('preserves the published caption and timestamp for %i entries without a provisional update reference', count => {
+    const html = render(Array.from({ length: count }, (_, index) => eventEntry(index + 1)), true);
+    expect(html).toContain('<p id="event-award-caption" class="mb-2 text-sm text-muted-foreground">Official published winners — full names and all winning ties.</p>');
+    expect(html).toContain('print-lastupdated');
+    expect(html).not.toContain('event-ranking-updated');
+    expect(html).not.toContain('event-ranking-caption');
+    expect(html).not.toContain(normalRemark);
+    if (count) expectValidDescriptions(html, 'event-award-caption');
+    else expect(html).not.toContain('aria-describedby');
+  });
+});
+
 describe('Event student class and recorded group', () => {
   it.each([false, true])('shows each available group once beside class, including non-winners (published=%s)', published => {
     const rows = [{ ...eventEntry(1), class: '2A', group: '  2A-G1  ' }, { ...eventEntry(4), class: '3B', group: '3B-G2' }];
@@ -59,5 +94,23 @@ describe('Event metric and header presentation', () => {
     expect(css).toMatch(/\.event-metric-value\s*\{[^}]*margin-top: auto;/);
     expect(css).not.toContain('content: attr(data-label)');
     expect(css).not.toMatch(/\.event-metric-label\s*\{(?:[^}]*;)?\s*height\s*:/);
+  });
+  it('content-sizes rank and metrics only on desktop, preserving tablet, mobile and print layouts', () => {
+    const desktop = css.match(/@media screen and \(min-width: 1024px\)\s*\{([\s\S]*?)\n\}/)?.[1];
+    expect(desktop).toBeDefined();
+    expect(desktop).toMatch(/\.event-table\s*\{\s*table-layout: auto;/);
+    expect(desktop).toMatch(/\.event-table th:first-child, \.event-table td:first-child\s*\{\s*width: 1%;\s*white-space: nowrap;/);
+    expect(desktop).toMatch(/\.event-table th:nth-child\(2\)\s*\{\s*width: auto;/);
+    expect(desktop).toMatch(/\.event-table th:nth-child\(n\+3\), \.event-table td:nth-child\(n\+3\)\s*\{\s*width: 1%;\s*white-space: nowrap;/);
+    expect(desktop).toMatch(/\.event-student\s*\{\s*flex-wrap: nowrap;/);
+    expect(desktop).toMatch(/\.event-student > strong, \.event-student > \[lang\]\s*\{\s*min-width: 0;/);
+    expect(desktop).toMatch(/\.event-winning-label\s*\{\s*flex-shrink: 0;\s*white-space: nowrap;/);
+    expect(css).toContain('.event-table { table-layout: fixed; }');
+    expect(css).toContain('.event-table th:nth-child(2) { width: 39%; text-align: left; }');
+    expect(css).toContain('@media screen and (max-width: 639px)');
+    expect(css).toContain('.event-award-view .event-table { table-layout: fixed !important; }');
+    const print = css.slice(css.indexOf('@media print'));
+    expect(print).not.toContain('flex-wrap: nowrap');
+    expect(print).not.toContain('white-space: nowrap');
   });
 });

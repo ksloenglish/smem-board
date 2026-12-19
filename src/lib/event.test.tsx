@@ -123,7 +123,8 @@ describe('event ranking update timestamp', () => {
         expect(html.match(/24 Dec 2026, 00:07 HKT/g)).toHaveLength(1);
         expect(html.match(/id="event-ranking-updated"/g)).toHaveLength(1);
         expect(html.indexOf(timestamp!)).toBeLessThan(html.indexOf('<table'));
-        expect(html).toContain('aria-describedby="event-ranking-caption event-ranking-updated"');
+        expect(html).toContain('aria-describedby="event-ranking-updated"');
+        expect(html).not.toContain('event-ranking-caption');
         expect(html).not.toContain('print-lastupdated');
         expect(html).not.toContain('25 Dec 2026, 08:11'); expect(html).not.toContain('11 Feb 2027, 11:31');
       }
@@ -137,7 +138,8 @@ describe('event ranking update timestamp', () => {
     expect(html).not.toContain('<time'); expect(html).not.toContain('dateTime='); expect(html).not.toContain('HKT'); expect(html).not.toContain('print-lastupdated');
     if (count) {
       expect(html.indexOf('id="event-ranking-updated"')).toBeLessThan(html.indexOf('<table'));
-      expect(html).toContain('aria-describedby="event-ranking-caption event-ranking-updated"');
+      expect(html).toContain('aria-describedby="event-ranking-updated"');
+      expect(html).not.toContain('event-ranking-caption');
     } else expect(html).toContain('Your next practice could put you on the board.');
   });
   it.each([event.updatedAt, null])('preserves the original published timestamp only below the table, including %s', updatedAt => {

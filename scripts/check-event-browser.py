@@ -21,6 +21,9 @@ OUT = ROOT / '.event-verification'
 BASE = 'http://127.0.0.1:4178/smem-board/'
 LABELS = ['Days with Exercise Done', 'First Attempted', 'All Attempted']
 PRIORITY_LABELS = ['Days with Exercise Done', 'First Attempted Words', 'All Attempted Words']
+NORMAL_PROVISIONAL_REMARK = 'Leading 10 students, or all available if fewer. Highlighted positions are provisional.'
+EXTRA_TIES_CAPTION = 'All provisional winning ties are shown (more than 10 students).'
+PUBLISHED_CAPTION = 'Official published winners — full names and all winning ties.'
 DETAILS_ONLY = '--details-only' in sys.argv
 STANDINGS_ONLY = '--standings-only' in sys.argv
 ARCHIVE = 'main > details:has(> summary :text-is("Awards archive"))'
@@ -47,6 +50,17 @@ def ranking_timestamp(page, value, published=False):
     assert page.locator('main').inner_text().count('Last updated:') == 1, 'Timestamp duplicated'
     assert results.inner_text().count(expected) == 1, 'Wrong event-derived HKT date/time'
     table = results.locator('.event-table')
+    assert NORMAL_PROVISIONAL_REMARK not in results.inner_text(), 'Removed normal provisional remark reappeared'
+    caption = results.locator('#event-award-caption' if published else '#event-ranking-caption')
+    expected_caption = PUBLISHED_CAPTION if published else EXTRA_TIES_CAPTION if table.locator('tbody tr').count() > 10 else None
+    assert caption.count() == int(expected_caption is not None), 'Wrong conditional caption presence'
+    if expected_caption:
+        assert caption.inner_text() == expected_caption, 'Preserved caption text changed'
+    if table.count():
+        references = table.get_attribute('aria-describedby').split()
+        assert len(references) == len(set(references)), 'Duplicate description references'
+        for identifier in references:
+            assert page.locator('[id="' + identifier + '"]').count() == 1, 'Dangling or ambiguous table description reference: ' + identifier
     if published:
         assert results.locator('#event-ranking-updated').count() == 0
         updated = results.locator('.print-lastupdated')
@@ -70,7 +84,8 @@ def ranking_timestamp(page, value, published=False):
             assert updated.locator('time').count() == 1
             assert updated.locator('time').get_attribute('datetime') == iso, 'Semantic timestamp is not the event ISO instant'
         if table.count():
-            assert table.get_attribute('aria-describedby') == 'event-ranking-caption event-ranking-updated'
+            expected_ids = ('event-ranking-caption ' if expected_caption else '') + 'event-ranking-updated'
+            assert table.get_attribute('aria-describedby') == expected_ids
             assert updated.evaluate('e=>!!(e.compareDocumentPosition(document.querySelector(".event-table"))&Node.DOCUMENT_POSITION_FOLLOWING)'), 'Timestamp DOM order must precede table'
             bounds = updated.bounding_box()
             assert bounds['y'] + bounds['height'] <= table.bounding_box()['y'] + 1, 'Timestamp must sit above table'
@@ -322,15 +337,16 @@ def print_check(page, name, expected, rows=None, name_prefix='Synthetic Student'
 
 def synthetic_workspace(destination):
     """Mirror source only: never read the private snapshot, existing dist or ignored files."""
-    paths = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT).decode().split('\0')
-    for name in set(paths):
-        if not name or name == 'src/generated/public-data.json' or name.startswith(('dist/', '.event-verification/')):
+    # Fixed source/asset allowlist avoids Git operations and any private config read.
+    paths = [ROOT / name for name in ['package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'vite.config.ts', 'index.html']]
+    extensions = {'.ts', '.tsx', '.js', '.mjs', '.css', '.html', '.png', '.svg', '.ico', '.webp', '.jpg', '.jpeg', '.woff', '.woff2'}
+    for directory in ['src', 'public', 'awards', 'event']:
+        paths.extend(path for path in (ROOT / directory).rglob('*') if path.suffix in extensions and 'generated' not in path.relative_to(ROOT).parts)
+    for source in paths:
+        if source.is_symlink():
             continue
-        if not (name.startswith(('src/', 'scripts/', 'public/', 'awards/', 'event/')) or name in ['package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'vite.config.ts', 'index.html']):
-            continue
-        source = ROOT / name
         if source.is_file():
-            target = destination / name
+            target = destination / source.relative_to(ROOT)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
     (destination / 'node_modules').symlink_to(ROOT / 'node_modules', target_is_directory=True)
@@ -548,9 +564,79 @@ def event_standings_checks(page, load_fixture):
     from PIL import Image
     value = event(detailsUrl='https://example.invalid/details')
     value['entries'][0]['group'] = '  2A-G1  '
+    value['entries'][0]['eName'] = 'Synthetic Alexandra Montgomery'
+    value['entries'][0]['cName'] = '測試學生甲'
     value['entries'][1]['group'] = ''
     value['entries'][4]['group'] = 'SyntheticUnbrokenGroup' * 6
     geometry = []
+
+    def contained_identity():
+        measured = page.locator('.event-table tbody td:nth-child(2)').evaluate_all('''cells=>cells.map(cell=>{
+          const b=cell.getBoundingClientRect(),student=cell.querySelector('.event-student');
+          const box=student.getBoundingClientRect(),fragments=[];
+          const walker=document.createTreeWalker(student,NodeFilter.SHOW_TEXT);
+          while(walker.nextNode()){
+            const node=walker.currentNode;
+            if(!node.textContent.trim()||node.parentElement.closest('.sr-only'))continue;
+            const range=document.createRange();range.selectNodeContents(node);
+            for(const r of range.getClientRects())if(r.width&&r.height)fragments.push({left:r.left,right:r.right,top:r.top,bottom:r.bottom});
+          }
+          return {cell:{left:b.left,right:b.right,top:b.top,bottom:b.bottom},
+            student:{left:box.left,right:box.right,top:box.top,bottom:box.bottom},fragments,
+            overflow:student.scrollWidth>student.clientWidth+1||student.scrollHeight>student.clientHeight+1};
+        })''')
+        for item in measured:
+            assert not item['overflow'], 'Student identity has internal overflow'
+            for part in [item['student'], *item['fragments']]:
+                cell = item['cell']
+                assert part['left'] >= cell['left'] - 1 and part['right'] <= cell['right'] + 1 and part['top'] >= cell['top'] - 1 and part['bottom'] <= cell['bottom'] + 1, 'Student text/badge is clipped outside its cell'
+        assert page.locator('.event-table-frame').evaluate('e=>e.scrollWidth<=e.clientWidth+1'), 'Standings frame overflow'
+        overflow(page)
+
+    def desktop_geometry(width):
+        measured = page.locator('.event-table').evaluate('''table=>{
+          const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
+          const headers=[...table.querySelectorAll('thead th')];
+          const columns=headers.map((th,index)=>{
+            const cells=[th,...table.querySelectorAll(`tbody td:nth-child(${index+1})`)];
+            const content=cells.map(cell=>{
+              const target=cell.querySelector('.event-metric-value,.event-rank')||cell;
+              const range=document.createRange();range.selectNodeContents(target);
+              const text=range.getBoundingClientRect(),b=cell.getBoundingClientRect(),c=getComputedStyle(cell);
+              return {text:{left:text.left,right:text.right,top:text.top,bottom:text.bottom,width:text.width,height:text.height},
+                cell:rect(cell),padding:parseFloat(c.paddingLeft)+parseFloat(c.paddingRight),
+                whiteSpace:c.whiteSpace,scroll:cell.scrollWidth>cell.clientWidth+1};
+            });
+            return {header:th.textContent,width:th.getBoundingClientRect().width,content};
+          });
+          const winners=[...table.querySelectorAll('.event-winning .event-student')].map(student=>{
+            const children=[...student.children],badge=student.querySelector('.event-winning-label');
+            const firstLines=children.filter(e=>e!==badge).map(e=>{
+              const range=document.createRange();range.selectNodeContents(e);
+              return [...range.getClientRects()].find(r=>r.width>1&&r.height>1);
+            }).filter(Boolean).map(r=>({top:r.top,bottom:r.bottom}));
+            const c=getComputedStyle(badge),s=getComputedStyle(student);
+            return {badge:rect(badge),children:children.map(rect),firstLines,wrap:s.flexWrap,shrink:c.flexShrink,whiteSpace:c.whiteSpace};
+          });
+          return {table:rect(table),layout:getComputedStyle(table).tableLayout,columns,winners};
+        }''')
+        assert measured['layout'] == 'auto', f'{width}px desktop must use automatic table layout'
+        assert measured['columns'][1]['width'] > measured['table']['width'] * .39 + 1, f'{width}px Student did not gain room beyond the prior 39%'
+        for index in [0, 2, 3, 4]:
+            column = measured['columns'][index]
+            intrinsic = max(part['text']['width'] + part['padding'] for part in column['content'])
+            assert column['width'] <= intrinsic + 2, f'{width}px {column["header"]} is not content-sized: {column["width"]} vs {intrinsic}'
+            for part in column['content']:
+                cell, text = part['cell'], part['text']
+                assert part['whiteSpace'] == 'nowrap' and not part['scroll'], f'{width}px metric/rank has wrapping or overflow'
+                assert text['left'] >= cell['x'] - 1 and text['right'] <= cell['right'] + 1 and text['top'] >= cell['y'] - 1 and text['bottom'] <= cell['bottom'] + 1, f'{width}px {column["header"]} text clipped'
+        for winner in measured['winners']:
+            assert winner['wrap'] == 'nowrap' and winner['shrink'] == '0' and winner['whiteSpace'] == 'nowrap', f'{width}px winner badge can wrap/shrink'
+            assert len(winner['firstLines']) == 3, 'English, Chinese and class/group must remain present'
+            assert all(winner['badge']['y'] < line['bottom'] and winner['badge']['bottom'] > line['top'] for line in winner['firstLines']), f'{width}px winner badge dropped onto a separate flex line'
+            assert all(right['x'] >= left['right'] - 1 for left, right in zip(winner['children'], winner['children'][1:])), f'{width}px identity items overlap or reordered'
+        contained_identity()
+        return dict(width=width,kind='desktop-regular-long-name',**measured)
 
     def mobile_geometry():
         rows = page.locator('.event-table tbody tr').evaluate_all('''rows=>rows.map(row=>{
@@ -583,7 +669,7 @@ def event_standings_checks(page, load_fixture):
         y = round(header['y']-bounds['y']+header['height']/2)
         return [image.getpixel((x,y)) for x in [1,2,3,4]]
 
-    for width in [1366,768,390,320]:
+    for width in [1366,1280,1024,768,390,320]:
         page.set_viewport_size({'width':width,'height':900})
         load_fixture(menu_snapshot(event=value))
         assert page.locator('.event-table tbody tr').count() == 10
@@ -592,6 +678,8 @@ def event_standings_checks(page, load_fixture):
         assert page.locator('.event-class').first.text_content() == '2A · Group: 2A-G1'
         assert page.locator('.event-class').nth(1).inner_text() == '3A'
         metric_labels(page)
+        ranking_timestamp(page,value['updatedAt'])
+        contained_identity()
         overflow(page)
         compact_menu(page,width,[1,2,3,4,5,6],enabled=True,event_active=True)
         gaps = equal_detail_text_gaps(page)
@@ -600,6 +688,14 @@ def event_standings_checks(page, load_fixture):
             assert all(pixel == (188,74,24) for pixel in header_pixels()), 'Orange header has an unfilled left seam'
             assert page.locator('.event-table tbody td').first.evaluate('e=>getComputedStyle(e).borderLeftWidth') == '0px'
             assert not page.locator('.event-metric-label').first.is_visible(), 'Duplicate labels visible on desktop'
+            if width >= 1024:
+                geometry.append(desktop_geometry(width))
+                page.locator('.event-results').screenshot(path=str(OUT/f'event-standings-desktop-{width}.png'))
+            else:
+                tablet = page.locator('.event-table').evaluate('e=>({layout:getComputedStyle(e).tableLayout,width:e.getBoundingClientRect().width,student:e.querySelector("th:nth-child(2)").getBoundingClientRect().width,wrap:getComputedStyle(e.querySelector(".event-student")).flexWrap})')
+                assert tablet['layout'] == 'fixed' and tablet['wrap'] == 'wrap', '768px fixed/wrapping layout changed'
+                assert abs(tablet['student']-tablet['width']*.39) <= 1, '768px Student column changed'
+                geometry.append(dict(viewport=width,kind='tablet-unchanged',**tablet))
             if width == 1366:
                 legacy = page.add_style_tag(content='.event-table thead {background:transparent!important}.event-table .event-winning td:first-child {border-left:3px solid #d97706!important;box-shadow:none!important}')
                 assert any(pixel != (188,74,24) for pixel in header_pixels()), 'Legacy header seam was not reproduced'
@@ -616,23 +712,57 @@ def event_standings_checks(page, load_fixture):
             page.locator('html').evaluate('e=>e.style.fontSize="24px"')
             geometry.append(dict(width=width,textScale=1.5,rows=mobile_geometry()))
             page.locator('html').evaluate('e=>e.style.fontSize=""')
+        long_value = copy.deepcopy(value)
+        long_value['entries'][0]['eName'] = 'SyntheticUnbrokenStudentName' * 8
+        long_value['entries'][0]['group'] = 'SyntheticUnbrokenGroup' * 8
+        load_fixture(menu_snapshot(event=long_value))
+        contained_identity()
+        ranking_timestamp(page,long_value['updatedAt'])
+        assert page.locator('.event-student strong').first.inner_text() == long_value['entries'][0]['eName'], 'Long name truncated'
+        assert page.locator('.event-group').first.text_content() == 'Group: ' + long_value['entries'][0]['group'], 'Long group or its accessible label truncated'
+        geometry.append(dict(width=width,kind='long-unbroken-contained'))
         print(f'PASS Event standings {width}px: groups/legacy, preserved ranks, header paint or aligned metrics, details/menu',flush=True)
 
     page.set_viewport_size({'width':1366,'height':900})
-    winners = {**value,'entries':[row for row in value['entries'] if row['rank']<=value['winningPlaces']]}
-    load_fixture(snapshot(event=value,eventAwards=[winners]),'awards/')
+    for count, update in [(0,value['updatedAt']),(1,value['updatedAt']),(5,value['updatedAt']),(10,value['updatedAt']),(0,None),(2,None)]:
+        short = event(entries=[entry(index+1,index+1) for index in range(count)],updatedAt=update)
+        load_fixture(snapshot(event=short))
+        ranking_timestamp(page,update)
+        assert page.locator('.event-table tbody tr').count() == count
+    boundary = event(updatedAt=hkt('2026-12-24T00:07:00'))
+    load_fixture(snapshot(event=boundary,generatedAt=hkt('2026-12-25T08:11:00')))
+    ranking_timestamp(page,boundary['updatedAt'])
+    assert '25 Dec 2026, 08:11' not in page.locator('.event-results').inner_text(), 'Snapshot time substituted for event update'
+    for width in [1366,390]:
+        page.set_viewport_size({'width':width,'height':900})
+        many = event(winningPlaces=10,entries=[entry(index+1,index+1) for index in range(9)]+[entry(10,index) for index in range(10,14)]+[entry(14,99)])
+        load_fixture(snapshot(event=many))
+        assert page.locator('.event-table tbody tr').count() == 13 and page.locator('.event-winning-label').count() == 13
+        assert 'Synthetic Student 99' not in page.locator('.event-results').inner_text()
+        ranking_timestamp(page,many['updatedAt'])
+        overflow(page)
+    print('PASS omitted normal remark/caption for empty/short/ten rows, preserved HKT/null/boundary update, extra-winning-ties notice and valid conditional ARIA references',flush=True)
+
+    page.set_viewport_size({'width':1366,'height':900})
+    # Keep the complete print-row counter synthetic and stable after the screen-only name fixture.
+    print_value = copy.deepcopy(value)
+    print_value['entries'][0]['eName'] = 'Synthetic Student 1'
+    winners = {**print_value,'entries':[row for row in print_value['entries'] if row['rank']<=print_value['winningPlaces']]}
+    load_fixture(snapshot(event=print_value,eventAwards=[winners]),'awards/')
     assert page.locator('.event-group').count() == 1 and page.locator('.event-winning-label').count() == 4
     assert page.get_by_role('link',name='More Details',exact=True).count() == 0
+    ranking_timestamp(page,value['updatedAt'],published=True)
     print_check(page,'event-standings-published',['Synthetic Winter Word Challenge','2A-G1'],rows=4,event_update=value['updatedAt'],check_update=True,published=True)
-    load_fixture(snapshot(event=value))
+    load_fixture(snapshot(event=print_value))
     print_check(page,'event-standings-live',['Synthetic Winter Word Challenge','2A-G1'],rows=10,one_page=False,event_update=value['updatedAt'],check_update=True)
     (OUT/'event-standings-geometry.json').write_text(json.dumps(geometry,indent=2)+'\n')
-    (OUT/'event-standings-summary.txt').write_text('PASS synthetic 1366/768/390/320px Event standings: original collapsed-border header seam reproduced and corrected; left-edge orange pixels verified; recorded/blank/omitted/long group display; unchanged ranks and tie highlights; full mobile labels in equal-height cards with aligned values at normal and 150% root text; Event card contained; existing details/menu preserved; published Event one portrait-A4 with groups, provisional ten-row print complete. No real student records, private snapshot, credentials or live calls.\n')
+    (OUT/'event-standings-summary.txt').write_text('PASS synthetic Event standings: 1366/1280/1024px content-sized rank/metric columns with full unclipped header/numeric text, Student wider than prior 39%, English/Chinese/class/group and non-shrinking Provisional winner on one flex line; regular-length long name plus long/unbroken name/group contained without overflow; unchanged 768px fixed layout and 390/320px mobile metric geometry at normal/150% text; recorded/blank/omitted groups, ranks/tie highlights preserved; original collapsed-border seam reproduced, corrected orange header pixels verified; omitted normal provisional caption/remark for empty/short/ten lists, preserved HKT/null/boundary update, >10 extra-winning-ties notice, published caption, valid conditional ARIA references; existing details/menu preserved; published four-row one portrait-A4 with groups and original caption/timestamp, complete provisional ten-row portrait-A4 print. No real student records, private snapshot, credentials, Git operations, live calls or deployment.\n')
+    print('PASS published caption/update and one-page portrait A4; provisional portrait A4 includes all ten synthetic rows and update',flush=True)
 
 OUT.mkdir(exist_ok=True)
 summary_path = OUT / ('event-standings-summary.txt' if STANDINGS_ONLY else 'event-details-summary.txt' if DETAILS_ONLY else 'summary.txt')
 summary_path.write_text('Synthetic-only Chromium verification is running; no completed result yet.\n')
-workspace = tempfile.TemporaryDirectory(prefix='smem-event-browser-')
+workspace = tempfile.TemporaryDirectory(prefix='smem-event-browser-', dir=OUT)
 runtime_root = pathlib.Path(workspace.name)
 synthetic_workspace(runtime_root)
 server = subprocess.Popen(['pnpm','exec','vite','--host','127.0.0.1','--port','4178','--strictPort'], cwd=runtime_root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

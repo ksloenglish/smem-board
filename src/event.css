@@ -64,6 +64,16 @@
 .event-class { max-width: 100%; min-width: 0; color: #57534e; font-size: .75rem; border-radius: .25rem; padding: .05rem .35rem; background: #f5f5f4; }
 .event-winning-label { display: inline-flex; align-items: center; gap: .25rem; border-radius: 100px; background: #fef3c7; color: #78350f; padding: .2rem .5rem; font-size: .65rem; line-height: 1.2; font-weight: 700; }
 .event-winning-label svg { height: .75rem; width: .75rem; flex-shrink: 0; }
+@media screen and (min-width: 1024px) {
+  /* Content-sized metrics leave the remaining width for names, group and badge. */
+  .event-table { table-layout: auto; }
+  .event-table th:first-child, .event-table td:first-child { width: 1%; white-space: nowrap; }
+  .event-table th:nth-child(2) { width: auto; }
+  .event-table th:nth-child(n+3), .event-table td:nth-child(n+3) { width: 1%; white-space: nowrap; }
+  .event-student { flex-wrap: nowrap; }
+  .event-student > strong, .event-student > [lang] { min-width: 0; }
+  .event-winning-label { flex-shrink: 0; white-space: nowrap; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .event-hero-live .event-status-dot { animation: eventPulse 2.4s ease-in-out infinite; }
   @keyframes eventPulse { 50% { box-shadow: 0 0 0 7px #fde68a00; } }
