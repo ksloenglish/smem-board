@@ -4,6 +4,7 @@ import type { AwardListDTO, AwardPeriodDTO, PublicSiteSnapshot } from "./types";
 import { cn } from "./lib/utils";
 import { SiteHeader } from "./components/SiteHeader";
 import { SiteFooter } from "./components/SiteFooter";
+import { FormWordMarquee } from "./components/FormWordMarquee";
 import { AwardTable } from "./components/AwardTable";
 import { AwardPeriodSelector, AwardsArchive } from "./components/AwardPeriodSelector";
 import { groupAwardPeriods } from "./lib/awardPeriodArchive";
@@ -22,7 +23,7 @@ function listTitle(list: AwardListDTO): string {
   return `Vocab Challenge Awards — ${form}`;
 }
 
-export function AwardsPage({ snapshot, onHome, onEvent, initialKey = null }: { snapshot: PublicSiteSnapshot; onHome: () => void; onEvent?: () => void; initialKey?: string | null }) {
+export function AwardsPage({ snapshot, onHome, onEvent, onSelectForm, initialKey = null }: { snapshot: PublicSiteSnapshot; onHome: () => void; onEvent?: () => void; onSelectForm?: (form: string) => void; initialKey?: string | null }) {
   const periods = useMemo(() => groupAwardPeriods([...snapshot.awards.periods, ...(snapshot.eventAwards ?? []).map(eventAwardPeriod)]), [snapshot.awards.periods, snapshot.eventAwards]);
   const [activeKey, setActiveKey] = useState<string | null>(initialKey);
   const activePeriod = periods.published.find(period => period.periodKey === activeKey) ?? periods.recent[0];
@@ -40,6 +41,11 @@ export function AwardsPage({ snapshot, onHome, onEvent, initialKey = null }: { s
   return (
     <div className="brand-backdrop flex min-h-screen flex-col">
       <SiteHeader onHome={onHome} />
+      <FormWordMarquee
+        averages={snapshot.leaderboard.formWordAverages}
+        availableBoards={snapshot.leaderboard.meta.availableBoards}
+        onSelectForm={onSelectForm}
+      />
       <nav aria-label="Awards menu" className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="container max-w-6xl mx-auto px-4">
           <div className="public-menu-items flex items-center gap-1 overflow-x-auto py-3">

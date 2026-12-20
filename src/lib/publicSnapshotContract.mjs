@@ -1,6 +1,8 @@
 const eventKeys = ['key', 'title', 'startMs', 'endMs', 'prize', 'winningPlaces', 'criteria', 'updatedAt', 'entries', 'schoolYear'];
 const entryKeys = ['rank', 'class', 'eName', 'cName', 'daysWithExerciseDone', 'firstAttempted', 'allAttempted'];
 const metrics = ['daysWithExerciseDone', 'firstAttempted', 'allAttempted'];
+const formAverageKeys = ['form', 'averageWords', 'changePercent'];
+const validForms = new Set(['1', '2', '3', '4', '5', '6']);
 const forbidden = new Set(['userid', 'openid', 'email', 'token', 'accesstoken', 'refreshtoken', 'reporturl', 'storagekey', 'rawsnapshotid', 'contenthash', 'password', 'secret']);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const number = value => typeof value === 'number' && Number.isFinite(value);
@@ -61,6 +63,18 @@ export function assertPublicSnapshot(data) {
   }
   inspect(data);
   requireContract(object(data) && data.version === 1 && number(data.generatedAt) && object(data.leaderboard) && object(data.awards), 'Invalid public snapshot.');
+  if (Object.hasOwn(data.leaderboard, 'formWordAverages')) {
+    const list = data.leaderboard.formWordAverages;
+    requireContract(Array.isArray(list), 'Invalid form word averages.');
+    const seenForms = new Set();
+    for (const item of list) {
+      exactKeys(item, formAverageKeys, 'form word average');
+      requireContract(typeof item.form === 'string' && validForms.has(item.form) && !seenForms.has(item.form), 'Invalid form word average form.');
+      seenForms.add(item.form);
+      requireContract(count(item.averageWords), 'Invalid form word average count.');
+      requireContract(item.changePercent === null || number(item.changePercent), 'Invalid form word average change.');
+    }
+  }
   if (Object.hasOwn(data, 'event') && data.event !== null) assertPublicEvent(data.event);
   if (Object.hasOwn(data, 'eventAwards')) {
     requireContract(Array.isArray(data.eventAwards), 'Invalid event awards.');

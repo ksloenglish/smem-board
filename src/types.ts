@@ -32,6 +32,12 @@ export type LeaderboardMeta = {
   lastUpdated: number | null;
 };
 
+export type FormWordAverageDTO = {
+  form: "1" | "2" | "3" | "4" | "5" | "6";
+  averageWords: number;
+  changePercent: number | null;
+};
+
 export type AwardType = "monthly" | "annual" | "s6final";
 
 export type EventCriterion = "daysWithExerciseDone" | "firstAttempted" | "allAttempted";
@@ -123,6 +129,8 @@ export type PublicSiteSnapshot = {
   leaderboard: {
     meta: LeaderboardMeta;
     boards: LeaderboardDTO[];
+    /** Absent in older snapshots; S1–S6 averages of all attempted words. */
+    formWordAverages?: FormWordAverageDTO[];
   };
   awards: {
     periods: AwardPeriodDTO[];

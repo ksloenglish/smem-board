@@ -5,6 +5,7 @@ import { cn } from "./lib/utils";
 import { MONTHLY_TABS, SPECIAL_TABS, formatHkt } from "./lib/brand";
 import { SiteHeader } from "./components/SiteHeader";
 import { SiteFooter } from "./components/SiteFooter";
+import { FormWordMarquee } from "./components/FormWordMarquee";
 import { LeaderboardTable } from "./components/LeaderboardTable";
 import { WordsmithPodium } from "./components/WordsmithPodium";
 import { publicViewHref } from "./lib/route";
@@ -18,8 +19,13 @@ const CRITERIA: Record<string, string> = {
     "Rankings are determined by the total number of all attempted words on the SolidMemory K S Lo Top 20 Leaderboard by 31 August each school year.",
 };
 
-export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEvent, onLeaderboards, nowMs }: { snapshot: PublicSiteSnapshot; onAwards: (eventKey?: string) => void; eventActive?: boolean; onEvent?: () => void; onLeaderboards?: () => void; nowMs?: number }) {
-  const [activeKey, setActiveKey] = useState<string>("monthly-1");
+export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEvent, onLeaderboards, initialBoardKey = "monthly-1", onBoardKeyChange, nowMs }: { snapshot: PublicSiteSnapshot; onAwards: (eventKey?: string) => void; eventActive?: boolean; onEvent?: () => void; onLeaderboards?: () => void; initialBoardKey?: string; onBoardKeyChange?: (key: string) => void; nowMs?: number }) {
+  const [activeKey, setActiveKey] = useState<string>(initialBoardKey);
+
+  useEffect(() => {
+    setActiveKey(initialBoardKey);
+  }, [initialBoardKey]);
+
   const availableMonthly = useMemo(() => {
     const available = new Set(snapshot.leaderboard.meta.availableBoards);
     return MONTHLY_TABS.filter(tab => available.has(tab.key));
@@ -35,12 +41,18 @@ export function LeaderboardPage({ snapshot, onAwards, eventActive = false, onEve
 
   function selectBoard(key: string) {
     setActiveKey(key);
+    onBoardKeyChange?.(key);
     if (eventActive) onLeaderboards?.();
   }
 
   return (
     <div className="brand-backdrop flex min-h-screen flex-col">
       <SiteHeader onHome={() => selectBoard("monthly-1")} />
+      <FormWordMarquee
+        averages={snapshot.leaderboard.formWordAverages}
+        availableBoards={snapshot.leaderboard.meta.availableBoards}
+        onSelectForm={form => selectBoard(`monthly-${form}`)}
+      />
       <nav aria-label="Leaderboard menu" className="no-print sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="container max-w-6xl mx-auto px-4">
           <div className="public-menu-items flex items-center gap-1 overflow-x-auto py-3">

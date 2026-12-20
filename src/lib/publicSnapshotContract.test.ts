@@ -99,3 +99,44 @@ describe('optional recorded Event groups', () => {
     expect(() => assertPublicSnapshot({ ...syntheticSnapshot(), event })).toThrow('Forbidden private field');
   });
 });
+
+describe('optional formWordAverages contract', () => {
+  const valid = [
+    { form: '1' as const, averageWords: 862, changePercent: 0.2 },
+    { form: '2' as const, averageWords: 1284, changePercent: 0 },
+    { form: '3' as const, averageWords: 1640, changePercent: -0.3 },
+    { form: '6' as const, averageWords: 0, changePercent: null },
+  ];
+  it('accepts omitted legacy snapshots and valid allow-listed formWordAverages', () => {
+    expect(() => assertPublicSnapshot(syntheticSnapshot())).not.toThrow();
+    const data = syntheticSnapshot();
+    expect(() => assertPublicSnapshot({ ...data, leaderboard: { ...data.leaderboard, formWordAverages: [] } })).not.toThrow();
+    expect(() => assertPublicSnapshot({ ...data, leaderboard: { ...data.leaderboard, formWordAverages: valid } })).not.toThrow();
+  });
+  it('rejects extra/private fields, invalid forms, duplicates and malformed metrics without leaking values', () => {
+    const base = syntheticSnapshot();
+    const wrap = (formWordAverages: unknown) => ({ ...base, leaderboard: { ...base.leaderboard, formWordAverages } });
+    for (const invalid of [
+      null,
+      'bad',
+      [{ form: '1', averageWords: 100, changePercent: 0.1, studentCount: 120 }],
+      [{ form: '7', averageWords: 100, changePercent: 0.1 }],
+      [{ form: 1, averageWords: 100, changePercent: 0.1 }],
+      [{ form: '1', averageWords: 100, changePercent: 0.1 }, { form: '1', averageWords: 120, changePercent: 0.2 }],
+      [{ form: '1', averageWords: -1, changePercent: 0.1 }],
+      [{ form: '1', averageWords: 10.5, changePercent: 0.1 }],
+      [{ form: '1', averageWords: 100, changePercent: NaN }],
+      [{ form: '1', averageWords: 100, changePercent: Infinity }],
+      [{ form: '1', averageWords: 100, changePercent: '0.2' }],
+    ]) {
+      expect(() => assertPublicSnapshot(wrap(invalid))).toThrow();
+    }
+    try {
+      assertPublicSnapshot(wrap([{ form: '1', averageWords: 100, changePercent: 0.1, userId: 'PRIVATE_SENTINEL' }]));
+      throw new Error('Expected rejection');
+    } catch (error) {
+      expect(String(error)).toContain('Forbidden private field');
+      expect(String(error)).not.toContain('PRIVATE_SENTINEL');
+    }
+  });
+});

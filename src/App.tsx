@@ -18,6 +18,7 @@ function selectedEventKey() {
 export default function App() {
   const [view, setView] = useState<PublicView>(() => publicViewForPath(window.location.pathname, import.meta.env.BASE_URL));
   const [awardKey, setAwardKey] = useState<string | null>(selectedEventKey);
+  const [selectedBoardKey, setSelectedBoardKey] = useState<string>("monthly-1");
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const onPopState = () => {
@@ -42,6 +43,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, []);
   const showLeaderboards = useCallback(() => navigate("leaderboards"), [navigate]);
+  const selectFormBoard = useCallback((form: string) => {
+    setSelectedBoardKey(`monthly-${form}`);
+    navigate("leaderboards");
+  }, [navigate]);
   const showEvent = useCallback(() => navigate("event"), [navigate]);
   const showAwards = useCallback((eventKey?: string) => navigate("awards", eventKey), [navigate]);
   useEffect(() => {
@@ -52,6 +57,6 @@ export default function App() {
   }, [view, now, navigate]);
 
   return view === "awards"
-    ? <AwardsPage key={awardKey ?? "latest"} snapshot={data} onHome={showLeaderboards} onEvent={showEvent} initialKey={awardKey} />
-    : <LeaderboardPage snapshot={data} onAwards={showAwards} eventActive={view === "event"} onEvent={showEvent} onLeaderboards={showLeaderboards} nowMs={now} />;
+    ? <AwardsPage key={awardKey ?? "latest"} snapshot={data} onHome={showLeaderboards} onEvent={showEvent} onSelectForm={selectFormBoard} initialKey={awardKey} />
+    : <LeaderboardPage snapshot={data} onAwards={showAwards} eventActive={view === "event"} onEvent={showEvent} onLeaderboards={showLeaderboards} initialBoardKey={selectedBoardKey} onBoardKeyChange={setSelectedBoardKey} nowMs={now} />;
 }
